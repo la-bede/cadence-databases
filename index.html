@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<!-- cadence-databases — Copyright (C) 2026 cadence-databases contributors — AGPL-3.0-or-later -->
+<html lang="fr" data-theme="default">
+<head>
+  <meta charset="utf-8">
+  <base href="/cadence-databases/">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>cadence-databases</title>
+  <meta name="description" content="Base de données personnelle de tunes en notation ABC.">
+  <meta name="theme-color" content="#fdfcf9">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="vendor/abcjs/abcjs-audio.css">
+  <link rel="stylesheet" href="css/themes.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/editor.css">
+  <link rel="stylesheet" href="css/print.css">
+  <script>
+    (function () {
+      try {
+        var th = localStorage.getItem('cdb.theme') || 'default';
+        document.documentElement.dataset.theme = th;
+        var l = localStorage.getItem('cdb.lang');
+        if (l) document.documentElement.lang = l;
+      } catch (e) {}
+    })();
+  </script>
+  <script src="vendor/abcjs/abcjs-basic-min.js" defer></script>
+  <script src="vendor/fflate/fflate.min.js" defer></script>
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="./">cadence-databases</a>
+      <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="nav">☰</button>
+      <nav id="nav" class="nav"></nav>
+    </div>
+  </header>
+  <main id="main" class="wrap" tabindex="-1">
+    <noscript>JavaScript est nécessaire. / JavaScript is required.</noscript>
+  </main>
+  <footer id="footer" class="site-footer"></footer>
+</body>
+</html>

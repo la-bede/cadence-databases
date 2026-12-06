@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<!-- cadence-databases — AGPL-3.0-or-later
+     End-to-end scenario driving the app in an iframe.
+     WARNING: it ERASES the database of the origin it runs on. Run it on a dedicated port
+     (e.g. python serve.py 8765), never on the one holding your real data. -->
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <base href="/cadence-databases/">
+  <title>e2e</title>
+  <style>
+    body { font: 13px/1.4 system-ui, sans-serif; margin: 10px; }
+    .ok { color: #2f7d32; } .ko { color: #b42318; font-weight: 600; }
+    iframe { width: 420px; height: 700px; border: 1px solid #ccc; float: right; }
+  </style>
+  <script src="vendor/fflate/fflate.min.js"></script>
+  <script>window.onerror=function(m,u,l){document.addEventListener("DOMContentLoaded",function(){});setTimeout(function(){document.getElementById("out").insertAdjacentText("beforeend","ERR "+m+" "+u+":"+l)},0)};window.addEventListener("unhandledrejection",function(e){setTimeout(function(){document.getElementById("out").insertAdjacentText("beforeend","REJ "+(e.reason&&e.reason.stack||e.reason))},0)});</script>
+</head>
+<body>
+  <iframe id="app" title="app"></iframe>
+  <h1>E2E</h1>
+  <p id="summary">running…</p>
+  <div id="out"></div>
+  <script type="module" src="tests/e2e.js"></script>
+</body>
+</html>

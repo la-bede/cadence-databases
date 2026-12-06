@@ -1,0 +1,114 @@
+/* cadence-databases — AGPL-3.0-or-later
+   Themes: Défaut (sober, thesession.org-like) and three themes taken from the Cadence app palette. */
+
+:root,
+[data-theme="default"] {
+  --bg: #fdfcf9;
+  --surface: #f4f1ea;
+  --elevated: #ffffff;
+  --border: #e2ddd2;
+  --text: #222222;
+  --muted: #555555;
+  --dim: #77736b;
+  --accent: #8a3b12;
+  --accent-hover: #6b2c0b;
+  --accent-text: #ffffff;
+  --danger: #b42318;
+  --success: #2f7d32;
+  --warn: #9a6700;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "Cascadia Mono", Consolas, "Liberation Mono", monospace;
+  --radius: 4px;
+  --score: #111111;
+  --highlight: rgba(138, 59, 18, 0.18);
+  --cursor: #c0392b;
+  /* ABC syntax colours (michaeleskin.com/abc palette) */
+  --abc-field: #a0522d;
+  --abc-value: #1f4e79;
+  --abc-string: #8b00c9;
+  --abc-bar: #0000ee;
+  --abc-comment: #2e8b57;
+  --abc-deco: #c05a00;
+  --abc-grace: #008080;
+  --abc-num: #707070;
+  --abc-inline: #a0522d;
+  --abc-play: rgba(255, 200, 0, 0.55);
+  color-scheme: light;
+}
+
+[data-theme="cadence-light"] {
+  --bg: #ffffff;
+  --surface: #f5f5f5;
+  --elevated: #ececec;
+  --border: #d8d8d8;
+  --text: #111111;
+  --muted: #4e4e4e;
+  --dim: #6b6b6b;
+  --accent: #6d5ef0;
+  --accent-hover: #5d4ee0;
+  --accent-text: #ffffff;
+  --danger: #dc2626;
+  --success: #16a34a;
+  --warn: #c07a00;
+  --font: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+  --radius: 8px;
+  --score: #111111;
+  --highlight: rgba(109, 94, 240, 0.18);
+  --cursor: #6d5ef0;
+}
+
+[data-theme="cadence-dark"] {
+  --bg: #0a0a0a;
+  --surface: #141414;
+  --elevated: #1e1e1e;
+  --border: #252525;
+  --text: #e8e8e8;
+  --muted: #a8a8a8;
+  --dim: #858585;
+  --accent: #8b7cf8;
+  --accent-hover: #7c6af7;
+  --accent-text: #0a0a0a;
+  --danger: #f87171;
+  --success: #4ade80;
+  --warn: #fbbf24;
+  --font: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+  --radius: 8px;
+  --score: #e8e8e8;
+  --highlight: rgba(139, 124, 248, 0.28);
+  --cursor: #8b7cf8;
+  --abc-field: #e0a370;
+  --abc-value: #8cc4ff;
+  --abc-string: #d49cff;
+  --abc-bar: #6ea8ff;
+  --abc-comment: #6fcf97;
+  --abc-deco: #ffb366;
+  --abc-grace: #4dd0c8;
+  --abc-num: #9a9a9a;
+  --abc-inline: #e0a370;
+  --abc-play: rgba(251, 191, 36, 0.35);
+  color-scheme: dark;
+}
+
+[data-theme="cadence-green"] {
+  --bg: #f7faf5;
+  --surface: #edf4e8;
+  --elevated: #ffffff;
+  --border: #c8dec0;
+  --text: #1a3320;
+  --muted: #365942;
+  --dim: #4e7859;
+  --accent: #169b62;
+  --accent-hover: #117a4d;
+  --accent-text: #ffffff;
+  --danger: #dc2626;
+  --success: #15803d;
+  --warn: #e8783a;
+  --font: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+  --radius: 8px;
+  --score: #1a3320;
+  --highlight: rgba(22, 155, 98, 0.18);
+  --cursor: #169b62;
+}

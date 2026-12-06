@@ -1,0 +1,14 @@
+/* cadence-databases — AGPL-3.0-or-later — printing a single setting's sheet music */
+@media print {
+  :root { --score: #000 !important; }
+  body { background: #fff !important; color: #000 !important; }
+  .site-header, .site-footer, .no-print, .tabs, .player, details.manage, .comments, .aliases form, .actions, .tune-meta a.rec-link { display: none !important; }
+  main { padding: 0 !important; max-width: none !important; }
+  body.print-one .setting:not(.print-target) { display: none !important; }
+  body.print-one .aka-line, body.print-one .tune-meta > :not(:first-child) { display: none !important; }
+  .score { max-width: none !important; }
+  .setting { border: none !important; break-inside: avoid; }
+  .tab-panel.abc-panel { display: none !important; }
+  .tab-panel.sheet-panel { display: block !important; }
+  .score svg { width: 100% !important; }
+}

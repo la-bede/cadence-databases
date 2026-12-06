@@ -1,0 +1,64 @@
+/* cadence-databases — AGPL-3.0-or-later — coloured ABC editor (textarea over a highlighted <pre>) */
+
+.abc-editor {
+  position: relative;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--elevated);
+}
+.abc-editor pre,
+.abc-editor textarea {
+  margin: 0;
+  padding: 10px 12px;
+  border: none;
+  font-family: var(--mono);
+  font-size: 15px;
+  line-height: 1.55;
+  letter-spacing: 0;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+  tab-size: 4;
+}
+.abc-editor pre {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  color: var(--text);
+  overflow: hidden;
+}
+.abc-editor textarea {
+  position: relative;
+  display: block;
+  width: 100%;
+  min-height: 220px;
+  resize: vertical;
+  background: transparent;
+  color: transparent;
+  caret-color: var(--text);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.abc-editor textarea::selection { background: var(--highlight); color: transparent; }
+.abc-editor textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+
+.t-field { color: var(--abc-field); font-weight: 600; }
+.t-value { color: var(--abc-value); }
+.t-str { color: var(--abc-string); }
+.t-bar { color: var(--abc-bar); font-weight: 600; }
+.t-cmt { color: var(--abc-comment); font-style: italic; }
+.t-deco { color: var(--abc-deco); }
+.t-grace { color: var(--abc-grace); }
+.t-num { color: var(--abc-num); }
+.t-inline { color: var(--abc-inline); }
+.abc-editor mark.play { background: var(--abc-play); color: inherit; border-radius: 2px; }
+
+.editor-layout { display: grid; grid-template-columns: 1fr; gap: 14px; }
+@media (min-width: 1100px) {
+  main.wide { max-width: 1400px; }
+  .editor-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+  .editor-layout .preview { position: sticky; top: 64px; max-height: calc(100vh - 80px); overflow-y: auto; }
+  .editor-layout .preview .player { position: sticky; top: -8px; z-index: 1; background: var(--bg); padding: 4px 0; }
+}
+.preview { border: 1px solid var(--border); border-radius: var(--radius); padding: 8px; background: var(--bg); min-height: 120px; }
+.preview .player { margin-top: 0; }

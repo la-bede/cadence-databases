@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<!-- cadence-databases — AGPL-3.0-or-later
+     GitHub Pages serves this file for every unknown path. It hands the requested
+     route (path + hash) to the single-page application, which renders it. -->
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <title>cadence-databases</title>
+  <script>
+    (function () {
+      var base = '/cadence-databases/';
+      var p = location.pathname;
+      if (p.indexOf(base) === 0) {
+        try { sessionStorage.setItem('cdb.redirect', p.slice(base.length) + location.search + location.hash); } catch (e) {}
+        location.replace(base);
+      }
+    })();
+  </script>
+</head>
+<body>
+  <p>Page introuvable. <a href="/cadence-databases/">cadence-databases</a></p>
+</body>
+</html>

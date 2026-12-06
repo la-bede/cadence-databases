@@ -1,0 +1,226 @@
+// cadence-databases — AGPL-3.0-or-later
+// Application shell: client-side router, navigation, footer, theme & language.
+
+import * as model from './model.js';
+import { t, getLang, setLang, LANGS } from './i18n.js';
+import { html, $, toast } from './util.js';
+import { BASE_PATH, url } from './paths.js';
+
+export { url };
+
+export const THEMES = ['default', 'cadence-light', 'cadence-dark', 'cadence-green'];
+
+const routes = [
+  ['', () => import('./views/home.js')],
+  ['tunes', () => import('./views/tunes.js')],
+  ['tunes/new', () => import('./views/setting-form.js')],
+  ['tunes/composers', () => import('./views/composers.js')],
+  ['tunes/composers/:cid', () => import('./views/composer.js')],
+  ['tunes/:id', () => import('./views/tune.js')],
+  ['tunes/:id/recordings', () => import('./views/tune-recordings.js')],
+  ['tunes/:id/settings/new', () => import('./views/setting-form.js')],
+  ['tunes/:id/settings/:sid/edit', () => import('./views/setting-form.js')],
+  ['recordings', () => import('./views/recordings.js')],
+  ['recordings/new', () => import('./views/recording-edit.js')],
+  ['recordings/artists', () => import('./views/artists.js')],
+  ['recordings/artists/:aid', () => import('./views/artist.js')],
+  ['recordings/:rid', () => import('./views/recording.js')],
+  ['recordings/:rid/edit', () => import('./views/recording-edit.js')],
+  ['synthese', () => import('./views/summary.js')],
+  ['import', () => import('./views/import-abc.js')],
+  ['import/albums', () => import('./views/import-albums.js')],
+  ['export', () => import('./views/export.js')],
+  ['preferences', () => import('./views/preferences.js')],
+  ['confidentialite', () => import('./views/privacy.js')],
+  ['spotify-callback', () => import('./views/spotify-callback.js')],
+].map(([pattern, load]) => {
+  const keys = [];
+  const re = new RegExp('^' + pattern.replace(/:(\w+)/g, (m, k) => { keys.push(k); return '(\\d+)'; }) + '/?$');
+  return { pattern, re, keys, load };
+});
+
+let cleanup = null;
+let renderSeq = 0;
+
+export function currentPath() {
+  let p = decodeURI(location.pathname);
+  if (p.startsWith(BASE_PATH)) p = p.slice(BASE_PATH.length);
+  else if (p + '/' === BASE_PATH) p = '';
+  return p.replace(/\/+$/, '');
+}
+
+
+export function navigate(path, { replace = false } = {}) {
+  const target = url(path);
+  if (replace) history.replaceState(null, '', target);
+  else history.pushState(null, '', target);
+  render();
+}
+
+export function setTitle(title) {
+  document.title = title ? `${title} — cadence-databases` : 'cadence-databases';
+}
+
+export function setNoIndex(on) {
+  let m = document.querySelector('meta[name="robots"]');
+  if (on) {
+    if (!m) { m = document.createElement('meta'); m.name = 'robots'; document.head.appendChild(m); }
+    m.content = 'noindex';
+  } else if (m) m.remove();
+}
+
+export function setCanonical(path) {
+  let l = document.querySelector('link[rel="canonical"]');
+  if (path === null) { if (l) l.remove(); return; }
+  if (!l) { l = document.createElement('link'); l.rel = 'canonical'; document.head.appendChild(l); }
+  l.href = new URL(url(path), location.origin).href;
+}
+
+export function applyTheme(name) {
+  if (!THEMES.includes(name)) name = 'default';
+  document.documentElement.dataset.theme = name;
+  localStorage.setItem('cdb.theme', name);
+  const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta && bg) meta.content = bg;
+}
+
+export const getTheme = () => document.documentElement.dataset.theme || 'default';
+
+function renderNav(path) {
+  const items = [
+    ['tunes', 'nav.tunes'],
+    ['tunes/new', 'nav.add'],
+    ['recordings', 'nav.recordings'],
+    ['synthese', 'nav.summary'],
+    ['import', 'nav.import'],
+    ['export', 'nav.export'],
+    ['preferences', 'nav.prefs'],
+  ];
+  const nav = $('#nav');
+  nav.innerHTML = html`${items.map(([p, k]) => {
+    const active = path === p || (p === 'tunes' && /^tunes\/(\d|composers)/.test(path)) || (p === 'recordings' && path.startsWith('recordings')) || (p === 'import' && path.startsWith('import/'));
+    return html`<a href="${p}" class="${active ? 'active' : ''}">${t(k)}</a>`;
+  })}`;
+  nav.classList.remove('open');
+  $('.menu-toggle').setAttribute('aria-expanded', 'false');
+  $('.menu-toggle').setAttribute('aria-label', t('nav.menu'));
+}
+
+function renderFooter() {
+  const f = $('#footer');
+  f.innerHTML = html`<div class="wrap">
+    <span>${t('footer.local')}</span>
+    <a href="confidentialite">${t('footer.privacy')}</a>
+    <a href="https://www.gnu.org/licenses/agpl-3.0.html" rel="license noopener" target="_blank">${t('footer.license')}</a>
+    <span class="footer-right">
+      <select id="f-lang" aria-label="${t('prefs.lang')}">
+        ${LANGS.map((l) => html`<option value="${l}" ${l === getLang() ? 'selected' : ''}>${l === 'fr' ? 'Français' : 'English'}</option>`)}
+      </select>
+      <select id="f-theme" aria-label="${t('prefs.theme')}">
+        ${THEMES.map((th) => html`<option value="${th}" ${th === getTheme() ? 'selected' : ''}>${t('theme.' + th)}</option>`)}
+      </select>
+    </span>
+  </div>`;
+  $('#f-lang').onchange = (e) => { setLang(e.target.value); render(); };
+  $('#f-theme').onchange = (e) => { applyTheme(e.target.value); render(); };
+}
+
+export async function render() {
+  const seq = ++renderSeq;
+  if (cleanup) { try { cleanup(); } catch { /* ignore */ } cleanup = null; }
+  const path = currentPath();
+  renderNav(path);
+  renderFooter();
+  setNoIndex(false);
+  setCanonical(null);
+  document.body.classList.remove('print-one');
+  const main = $('#main');
+  main.classList.remove('wide');
+  let match = null;
+  let params = {};
+  for (const r of routes) {
+    const m = path.match(r.re);
+    if (m) {
+      match = r;
+      r.keys.forEach((k, i) => { params[k] = Number(m[i + 1]); });
+      break;
+    }
+  }
+  try {
+    const mod = match ? await match.load() : await import('./views/not-found.js');
+    if (seq !== renderSeq) return;
+    main.innerHTML = '';
+    const ret = await mod.default(main, params, { navigate, render, setTitle, path });
+    if (seq !== renderSeq) return;
+    if (typeof ret === 'function') cleanup = ret;
+  } catch (e) {
+    console.error(e);
+    main.innerHTML = html`<h1>Erreur</h1><pre class="abc-text">${String(e?.stack || e)}</pre>`.toString();
+  }
+  scrollToHash(true);
+}
+
+/** opening: the page has just been displayed (as opposed to a link inside the page). */
+export function scrollToHash(opening = false) {
+  const h = decodeURIComponent(location.hash.slice(1));
+  if (h) {
+    const el = document.getElementById(h);
+    // a link to the first setting opens the tune from the top, where its title is
+    const first = opening && el && el === document.querySelector('.setting');
+    if (el && !first) { el.scrollIntoView({ block: 'start' }); return; }
+  }
+  window.scrollTo(0, 0);
+}
+
+function onClick(e) {
+  if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  const a = e.target.closest('a[href]');
+  if (!a || a.target || a.hasAttribute('download') || a.getAttribute('href').startsWith('javascript:')) return;
+  const u = new URL(a.href, document.baseURI);
+  if (u.origin !== location.origin || !u.pathname.startsWith(BASE_PATH)) return;
+  if (/\.(abc|json|csv|zip|html|txt)$/i.test(u.pathname) && !u.pathname.endsWith('index.html')) return;
+  e.preventDefault();
+  if (u.pathname === location.pathname && u.search === location.search) {
+    if (u.hash !== location.hash) {
+      history.pushState(null, '', u.pathname + u.search + u.hash);
+      scrollToHash();
+    }
+    return;
+  }
+  history.pushState(null, '', u.pathname + u.search + u.hash);
+  render();
+}
+
+async function start() {
+  document.documentElement.lang = getLang();
+  applyTheme(getTheme());
+  const redirect = sessionStorage.getItem('cdb.redirect');
+  if (redirect !== null) {
+    sessionStorage.removeItem('cdb.redirect');
+    history.replaceState(null, '', BASE_PATH + redirect);
+  }
+  try {
+    await model.init();
+  } catch (e) {
+    $('#main').textContent = 'IndexedDB indisponible : ' + (e?.message || e);
+    return;
+  }
+  document.addEventListener('click', onClick);
+  window.addEventListener('popstate', render);
+  $('.menu-toggle').addEventListener('click', () => {
+    const open = $('#nav').classList.toggle('open');
+    $('.menu-toggle').setAttribute('aria-expanded', String(open));
+  });
+  await render();
+  if ('serviceWorker' in navigator && window.isSecureContext) {
+    navigator.serviceWorker.register(url('sw.js'), { scope: BASE_PATH }).catch(() => {});
+  }
+}
+
+window.addEventListener('unhandledrejection', (e) => {
+  console.error(e.reason);
+  toast(String(e.reason?.message || e.reason));
+});
+
+start();

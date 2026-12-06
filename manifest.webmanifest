@@ -1,0 +1,16 @@
+{
+  "name": "cadence-databases",
+  "short_name": "cadence-db",
+  "description": "Base de données personnelle de tunes en ABC",
+  "lang": "fr",
+  "start_url": "/cadence-databases/",
+  "scope": "/cadence-databases/",
+  "display": "standalone",
+  "background_color": "#fdfcf9",
+  "theme_color": "#fdfcf9",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}
