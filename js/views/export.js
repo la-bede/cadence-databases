@@ -10,6 +10,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 export default function exportView(main, params, ctx) {
   ctx.setTitle(t('exp.title'));
   const names = ['tunes', 'aliases', 'recordings'];
+  const [before, after] = t('exp.cadenceIntro').split('{cadence}');
   main.innerHTML = html`
     <h1>${t('exp.title')}</h1>
     <p class="muted">${t('exp.where')} <a href="import#restore">${t('imp.restoreTitle')}</a>.</p>
@@ -20,8 +21,15 @@ export default function exportView(main, params, ctx) {
       <div class="actions"><button type="button" class="btn primary" id="backup">${t('exp.backup')}</button></div>
     </section>
 
+    <section class="panel" id="cadence">
+      <h2>2. ${t('exp.cadenceTitle')}</h2>
+      <p class="muted">${before}<a href="https://batpapa.github.io/Cadence/" target="_blank" rel="noopener">Cadence</a>${after}</p>
+      <p class="help">${t('exp.cadenceWarn')}</p>
+      <div class="actions"><button type="button" class="btn primary" id="cadence-index">${t('exp.cadence')}</button></div>
+    </section>
+
     <section class="panel">
-      <h2>2. ${t('exp.sessionTitle')}</h2>
+      <h2>3. ${t('exp.sessionTitle')}</h2>
       <p class="muted">${t('exp.intro')}</p>
       <label class="inline"><input type="checkbox" id="with-extra" checked> ${t('exp.withExtra')}</label>
       <div class="actions"><button type="button" class="btn primary" id="zip">${t('exp.zip')}</button></div>
@@ -29,13 +37,6 @@ export default function exportView(main, params, ctx) {
       <div class="actions">${names.map((n) => html`
         <button type="button" class="btn small" data-file="json/${n}.json">${n}.json</button>
         <button type="button" class="btn small" data-file="csv/${n}.csv">${n}.csv</button>`)}</div>
-    </section>
-
-    <section class="panel" id="cadence">
-      <h2>3. ${t('exp.cadenceTitle')}</h2>
-      <p class="muted">${t('exp.cadenceIntro')}</p>
-      <p class="help">${t('exp.cadenceWarn')}</p>
-      <div class="actions"><button type="button" class="btn primary" id="cadence-index">${t('exp.cadence')}</button></div>
     </section>`.toString();
   $('#cadence-index').addEventListener('click', () => download('cadence-index.json', JSON.stringify(cadenceIndex(), null, 1), 'application/json;charset=utf-8'));
 

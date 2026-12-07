@@ -47,7 +47,7 @@ python serve.py
   - Les albums cités dans les S: sont ensuite proposés sur `/import/albums`, à valider avant enregistrement.
 - **Exporter** (`/export`) : format [TheSession-data](https://github.com/adactio/TheSession-data) (`json/` et `csv/` : `tunes`, `aliases`, `recordings`), plus les fichiers complémentaires `extra/` (commentaires, artistes, compositeurs, métadonnées d'albums, types, tunes supprimés ou fusionnés). Ce zip peut aussi être réimporté.
 
-- **Index pour Cadence** (`/export`, partie 3) : fichier au [format de reconnaissance de Cadence](https://github.com/Batpapa/Cadence/blob/main/docs/recognition-index-format.md). Son identifiant et les numéros de tunes et de settings ne doivent jamais changer.
+- **Index pour Cadence** (`/export`, partie 2) : fichier au [format de reconnaissance de Cadence](https://github.com/Batpapa/Cadence/blob/main/docs/recognition-index-format.md). Son identifiant et les numéros de tunes et de settings ne doivent jamais changer.
 
 ### Imports de tracklists
 
