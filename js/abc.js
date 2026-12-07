@@ -140,6 +140,22 @@ export function extractFields(chunk) {
   return out;
 }
 
+/**
+ * Body for Cadence's recognition index, which goes through abc2midi: music only. Lyrics
+ * (%%begintext), directives, comments, part names (P:) and blank lines are removed, as they
+ * would be read as notes or end the tune. Texts placed around the notes ("_lyrics", "^remark")
+ * are removed too; chords are kept.
+ */
+export function recognitionBody(body) {
+  return String(body ?? '')
+    .replace(/\r\n?/g, '\n')
+    .replace(/^%%begintext[\s\S]*?(?:^%%endtext.*$|(?![\s\S]))/gm, '')
+    .split('\n')
+    .filter((l) => l.trim() && !/^(%|P:)/.test(l))
+    .map((l) => l.replace(/"[^"]*"/g, (q) => (/^"[_^<>@]/.test(q) ? '' : q)))
+    .join('\n');
+}
+
 /** "%redirect 67 5" lines at the top of a tunebook → [[67, 5]]. */
 export function parseRedirects(text) {
   const head = String(text ?? '').split(/^X:/m)[0];

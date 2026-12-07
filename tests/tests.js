@@ -1,5 +1,5 @@
 // cadence-databases — AGPL-3.0-or-later — unit tests
-import { extractFields, parseRedirects, parseAbc, keyToMode, modeToKey, modeLabel, splitTunes, buildAbc, exportBody, setHeader, getHeader, defaultUnit } from '../js/abc.js';
+import { recognitionBody, extractFields, parseRedirects, parseAbc, keyToMode, modeToKey, modeLabel, splitTunes, buildAbc, exportBody, setHeader, getHeader, defaultUnit } from '../js/abc.js';
 import { moveArticle, normalize, stamp, esc } from '../js/util.js';
 import { tokenize, highlightHtml } from '../js/editor.js';
 import { tracksFromTitles, splitSet, cleanTrackLine, parsePasted, parseBandcampAlbum, parseBandcampList, detectSource, parseSpotifyEmbed, parseVioloneux, albumLinks } from '../js/import-recordings.js';
@@ -213,6 +213,8 @@ test('extractFields', () => {
   eq(f.abc, 'X:9\nT:A\nM:2/4\nK:D\nP:A\n%%text S: garde\nC:|\nabc|\n%%begintext\nS:paroles\nC:x\n%%endtext');
   eq([f.sources, f.notes, f.composers, f.dropped], [['un http://a', 'deux'], ['note'], ['Comp', 'Deux'], ['Q:120']]);
 });
+
+test('recognitionBody', () => eq(recognitionBody('%%text x\nP:A\n|:"_A-""Dm"A"^fa"B [M:3/4] c:|\n\n%%begintext\nAdieu\n%%\nbelle\n%%endtext\ndef|\n%%begintext\nfin'), '|:"Dm"AB [M:3/4] c:|\ndef|'));
 
 test('parseRedirects', () => eq(parseRedirects('%abc-2.1\n%redirect 67 5\n%redirect 102 52\n\nX:1\n%redirect 1 2'), [[67, 5], [102, 52]]));
 

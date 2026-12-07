@@ -1,7 +1,7 @@
 // cadence-databases — AGPL-3.0-or-later — end-to-end scenario (see e2e.html: erases the DB of this origin)
 import * as model from '../js/model.js';
 import { clearAll } from '../js/db.js';
-import { exportFiles, exportZip, backupFromZip } from '../js/export.js';
+import { cadenceIndex, exportFiles, exportZip, backupFromZip } from '../js/export.js';
 
 const frame = document.getElementById('app');
 const out = document.getElementById('out');
@@ -266,6 +266,9 @@ async function run() {
   const tomb = JSON.parse(files['extra/json/tombstones.json']);
   check(tomb.some((x) => x.tune_id === '2' && x.status === 'merged' && x.merged_into === '1') && tomb.some((x) => x.tune_id === '3' && x.status === 'gone'), 'tombstones: merged & gone');
   check(JSON.parse(files['extra/json/comments.json']).length === 1, 'comments exported in extra/');
+
+  const ci = cadenceIndex();
+  check(ci.settings[1].tune_id === '1' && ci.settings[1].mode === 'Gmajor' && ci.aliases[1][0] === 'Lo rossinhòl' && !ci.aliases[2] && !ci.aliases[3], 'Cadence index: active tunes only, main title first');
 
   // ---------------------------------------------------------------- backup round trip
   const before = JSON.stringify(exportFiles());

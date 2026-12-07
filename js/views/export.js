@@ -3,7 +3,7 @@ import * as model from '../model.js';
 import { t } from '../i18n.js';
 import { html, $, $$, download } from '../util.js';
 import { downloadBackup } from '../components.js';
-import { exportFiles, exportZip } from '../export.js';
+import { exportFiles, exportZip, cadenceIndex } from '../export.js';
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -29,7 +29,15 @@ export default function exportView(main, params, ctx) {
       <div class="actions">${names.map((n) => html`
         <button type="button" class="btn small" data-file="json/${n}.json">${n}.json</button>
         <button type="button" class="btn small" data-file="csv/${n}.csv">${n}.csv</button>`)}</div>
+    </section>
+
+    <section class="panel" id="cadence">
+      <h2>3. ${t('exp.cadenceTitle')}</h2>
+      <p class="muted">${t('exp.cadenceIntro')}</p>
+      <p class="help">${t('exp.cadenceWarn')}</p>
+      <div class="actions"><button type="button" class="btn primary" id="cadence-index">${t('exp.cadence')}</button></div>
     </section>`.toString();
+  $('#cadence-index').addEventListener('click', () => download('cadence-index.json', JSON.stringify(cadenceIndex(), null, 1), 'application/json;charset=utf-8'));
 
   $('#zip').addEventListener('click', () => download(`cadence-databases-export-${today()}.zip`, exportZip({ extra: $('#with-extra').checked })));
   for (const b of $$('[data-file]', main)) {

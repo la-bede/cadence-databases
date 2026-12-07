@@ -11,3 +11,4 @@ cadence-databases-export-*.zip
 *.odt
 *.pdf
 /*.abc
+/cadence-index*.json

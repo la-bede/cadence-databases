@@ -7,7 +7,7 @@
 
 /* global fflate */
 import * as model from './model.js';
-import { exportBody, parseAbc, keyToMode, modeToKey } from './abc.js';
+import { exportBody, recognitionBody, parseAbc, keyToMode, modeToKey } from './abc.js';
 import { stamp } from './util.js';
 import { DEFAULT_TYPES } from './types.js';
 
@@ -103,6 +103,24 @@ export function exportFiles({ extra = true } = {}) {
     }
   }
   return files;
+}
+
+const SITE = 'https://la-bede.github.io/cadence-databases/';
+
+/**
+ * Recognition index for the Cadence app
+ * (github.com/Batpapa/Cadence/blob/main/docs/recognition-index-format.md).
+ * `id` and the tune and setting ids are stored by Cadence's analyses: they must never change.
+ */
+export function cadenceIndex() {
+  const out = { id: 'cadence-databases', name: 'cadence-databases', tuneUrl: `${SITE}tunes/{tune}`, settingUrl: `${SITE}tunes/{tune}#setting{setting}`, settings: {}, aliases: {} };
+  for (const tu of model.activeTunes().sort((a, b) => a.tune_id - b.tune_id)) {
+    out.aliases[tu.tune_id] = [tu.name, ...tu.aliases.map((a) => a.alias)];
+    for (const s of model.settingsOf(tu.tune_id)) {
+      out.settings[s.setting_id] = { tune_id: String(tu.tune_id), meter: s.meter, unit: s.unit, mode: s.mode, dance: tu.type, abc: recognitionBody(s.body) };
+    }
+  }
+  return out;
 }
 
 export function exportZip(opts) {
