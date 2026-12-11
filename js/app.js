@@ -2,9 +2,10 @@
 // Application shell: client-side router, navigation, footer, theme & language.
 
 import * as model from './model.js';
-import { t, getLang, setLang, LANGS } from './i18n.js';
-import { html, $, toast } from './util.js';
+import { t, tErr, getLang, setLang, LANGS } from './i18n.js';
+import { html, $, toast, shortDate } from './util.js';
 import { BASE_PATH, url } from './paths.js';
+import { chosenBase, chooseBase, loadPublished, hasUnpublished } from './public-data.js';
 
 export { url };
 
@@ -39,8 +40,19 @@ const routes = [
   return { pattern, re, keys, load };
 });
 
+// Pages that change the base: Base La Bède (read-only) shows a notice instead.
+const EDIT_ROUTES = new Set(['tunes/new', 'tunes/:id/settings/new', 'tunes/:id/settings/:sid/edit', 'recordings/new', 'recordings/:rid/edit', 'import', 'import/albums', 'preferences']);
+
 let cleanup = null;
 let renderSeq = 0;
+/** Date of the Base La Bède publication shown (read-only view). */
+let publishedAt = null;
+
+/** Shows the other base: the whole page is reloaded on it. */
+export function switchBase(base) {
+  chooseBase(base);
+  location.reload();
+}
 
 export function currentPath() {
   let p = decodeURI(location.pathname);
@@ -96,7 +108,7 @@ function renderNav(path) {
     ['import', 'nav.import'],
     ['export', 'nav.export'],
     ['preferences', 'nav.prefs'],
-  ];
+  ].filter(([p]) => !model.readOnly() || !EDIT_ROUTES.has(p));
   const nav = $('#nav');
   nav.innerHTML = html`${items.map(([p, k]) => {
     const active = path === p || (p === 'tunes' && /^tunes\/(\d|composers)/.test(path)) || (p === 'recordings' && path.startsWith('recordings')) || (p === 'import' && path.startsWith('import/'));
@@ -110,10 +122,14 @@ function renderNav(path) {
 function renderFooter() {
   const f = $('#footer');
   f.innerHTML = html`<div class="wrap">
-    <span>${t('footer.local')}</span>
+    <span>${t(model.readOnly() ? 'footer.labede' : 'footer.local')}</span>
     <a href="confidentialite">${t('footer.privacy')}</a>
     <a href="https://www.gnu.org/licenses/agpl-3.0.html" rel="license noopener" target="_blank">${t('footer.license')}</a>
     <span class="footer-right">
+      <select id="f-base" aria-label="${t('base.choose')}">
+        <option value="local" ${model.readOnly() ? '' : 'selected'}>${t('base.local')}</option>
+        <option value="labede" ${model.readOnly() ? 'selected' : ''}>${t('base.labede')}</option>
+      </select>
       <select id="f-lang" aria-label="${t('prefs.lang')}">
         ${LANGS.map((l) => html`<option value="${l}" ${l === getLang() ? 'selected' : ''}>${l === 'fr' ? 'Français' : 'English'}</option>`)}
       </select>
@@ -122,6 +138,7 @@ function renderFooter() {
       </select>
     </span>
   </div>`;
+  $('#f-base').onchange = (e) => switchBase(e.target.value);
   $('#f-lang').onchange = (e) => { setLang(e.target.value); render(); };
   $('#f-theme').onchange = (e) => { applyTheme(e.target.value); render(); };
 }
@@ -132,6 +149,7 @@ export async function render() {
   const path = currentPath();
   renderNav(path);
   renderFooter();
+  void renderBanner();
   setNoIndex(false);
   setCanonical(null);
   document.body.classList.remove('print-one');
@@ -148,7 +166,8 @@ export async function render() {
     }
   }
   try {
-    const mod = match ? await match.load() : await import('./views/not-found.js');
+    const mod = !match ? await import('./views/not-found.js')
+      : model.readOnly() && EDIT_ROUTES.has(match.pattern) ? { default: readOnlyNotice } : await match.load();
     if (seq !== renderSeq) return;
     main.innerHTML = '';
     const ret = await mod.default(main, params, { navigate, render, setTitle, path });
@@ -159,6 +178,31 @@ export async function render() {
     main.innerHTML = html`<h1>Erreur</h1><pre class="abc-text">${String(e?.stack || e)}</pre>`.toString();
   }
   scrollToHash(true);
+}
+
+/** The line under the header: which base is shown, and what is not published yet. */
+async function renderBanner() {
+  const el = $('#base-banner');
+  if (model.readOnly()) {
+    el.innerHTML = html`<span>${t('base.labedeBanner', { date: publishedAt ? shortDate(publishedAt, getLang()) : '—' })}</span>
+      <button type="button" class="linkbtn" data-base="local">${t('base.toLocal')}</button>`.toString();
+  } else if (model.S.meta?.github_token && await hasUnpublished()) {
+    el.innerHTML = html`<span>${t('base.unpublished')}</span> <a href="export#publish">${t('pub.button')}</a>`.toString();
+  } else {
+    el.hidden = true;
+    return;
+  }
+  el.hidden = false;
+  el.querySelector('[data-base]')?.addEventListener('click', (e) => switchBase(e.target.dataset.base));
+}
+
+/** In Base La Bède, in place of a page that changes the base. */
+function readOnlyNotice(main, params, { setTitle }) {
+  setTitle(t('base.readOnlyTitle'));
+  main.innerHTML = html`<h1>${t('base.readOnlyTitle')}</h1>
+    <p>${t('base.readOnlyText')}</p>
+    <div class="actions"><button type="button" class="btn primary" id="to-local">${t('base.toLocal')}</button></div>`.toString();
+  $('#to-local').addEventListener('click', () => switchBase('local'));
 }
 
 /** opening: the page has just been displayed (as opposed to a link inside the page). */
@@ -200,12 +244,26 @@ async function start() {
     sessionStorage.removeItem('cdb.redirect');
     history.replaceState(null, '', BASE_PATH + redirect);
   }
-  try {
-    await model.init();
-  } catch (e) {
-    $('#main').textContent = 'IndexedDB indisponible : ' + (e?.message || e);
-    return;
+  // Ma base (IndexedDB) by default; Base La Bède (published, read-only) when chosen
+  if (chosenBase() === 'labede') {
+    try {
+      const published = await loadPublished();
+      model.initPublic(published);
+      publishedAt = published.exported;
+    } catch (e) {
+      toast(tErr(e));
+      chooseBase('local');
+    }
   }
+  if (!model.readOnly()) {
+    try {
+      await model.init();
+    } catch (e) {
+      $('#main').textContent = 'IndexedDB indisponible : ' + (e?.message || e);
+      return;
+    }
+  }
+  document.documentElement.classList.toggle('read-only', model.readOnly());
   document.addEventListener('click', onClick);
   window.addEventListener('popstate', render);
   $('.menu-toggle').addEventListener('click', () => {

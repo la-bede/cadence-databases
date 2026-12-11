@@ -74,6 +74,13 @@ label.inline { display: inline-flex; align-items: center; gap: 6px; font-weight:
 .errors { color: var(--danger); margin: 8px 0; padding: 0 0 0 18px; }
 .notice { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; margin: 10px 0; }
 
+/* ---------- Base La Bède (read-only) / Ma base ---------- */
+/* Base La Bède shows no editing control (the write access to the data repository is the real guard). */
+.read-only .edit-only { display: none !important; }
+.base-banner { background: var(--surface); border-bottom: 1px solid var(--border); color: var(--muted); font-size: 0.88rem; padding: 5px 14px; display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 4px 12px; text-align: center; }
+.base-banner[hidden] { display: none; }
+.base-banner .linkbtn { font-size: inherit; }
+
 /* ---------- buttons ---------- */
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;

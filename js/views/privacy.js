@@ -14,6 +14,8 @@ const FR = html`
   <h2>Ce qui sort de votre appareil</h2>
   <ul>
     <li>Vos données ne sortent que si vous le demandez : téléchargement d’un export ou d’une sauvegarde, ou import d’une tracklist.</li>
+    <li>La <strong>Base La Bède</strong> est une base publiée sur GitHub (dépôt la-bede/cadence-databases-data, licence ODbL), que tout le monde peut afficher en lecture seule. L’afficher la télécharge depuis GitHub Pages ; rien de votre base n’est envoyé.</li>
+    <li>Seul son mainteneur la publie, avec un jeton GitHub qui reste dans son navigateur. Une publication ne contient ni l’identifiant aléatoire, ni les jetons, ni les réglages personnels.</li>
     <li>Lors d’un import de tracklist, l’adresse de l’album est envoyée au service concerné (Bandcamp, Discogs, Deezer, Spotify ou violoneux.fr). Votre jeton Discogs et votre Client ID Spotify restent dans ce navigateur.</li>
     <li>La lecture audio télécharge les sons d’instruments (soundfonts) depuis le dépôt public d’abcjs.</li>
   </ul>
@@ -33,6 +35,8 @@ const EN = html`
   <h2>What leaves your device</h2>
   <ul>
     <li>Your data only leaves if you ask: downloading an export or a backup, or importing a tracklist.</li>
+    <li><strong>Base La Bède</strong> is a base published on GitHub (la-bede/cadence-databases-data repository, ODbL licence) that anyone can display, read-only. Displaying it downloads it from GitHub Pages; nothing of your base is sent.</li>
+    <li>Only its maintainer publishes it, with a GitHub token that stays in their browser. A publication contains neither the random identifier, nor tokens, nor personal settings.</li>
     <li>When importing a tracklist, the album address is sent to the service concerned (Bandcamp, Discogs, Deezer, Spotify or violoneux.fr). Your Discogs token and Spotify Client ID stay in this browser.</li>
     <li>Audio playback downloads instrument sounds (soundfonts) from abcjs’s public repository.</li>
   </ul>

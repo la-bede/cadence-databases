@@ -26,13 +26,13 @@ export default function recording(main, params, ctx) {
         return html`<div class="ttune" data-i="${i}" data-j="${j}">
           ${ok ? html`<a href="tunes/${tune.tune_id}">${tu.title}</a>${tune.name !== tu.title ? html` <span class="dim">(${tune.name})</span>` : ''}`
                : html`<span class="unlinked">${tu.title}</span>`}
-          ${ok ? html`<button type="button" class="linkbtn muted" data-unlink>${t('rec.unlink')}</button>`
-               : html`<button type="button" class="linkbtn muted" data-link>${t('rec.link')}</button>
-                 <a class="linkbtn muted" data-add href="tunes/new?recording=${r.record_id}&track=${i}&tune=${j}">${t('rec.addAsTune')}</a>`}
+          ${ok ? html`<button type="button" class="linkbtn muted edit-only" data-unlink>${t('rec.unlink')}</button>`
+               : html`<button type="button" class="linkbtn muted edit-only" data-link>${t('rec.link')}</button>
+                 <a class="linkbtn muted edit-only" data-add href="tunes/new?recording=${r.record_id}&track=${i}&tune=${j}">${t('rec.addAsTune')}</a>`}
         </div>`;
       })}</div>
     </li>`)}</ol>
-    <div class="actions">
+    <div class="actions edit-only">
       <a class="btn" href="recordings/${r.record_id}/edit">${t('rec.edit')}</a>
       <button type="button" class="btn danger" id="del">${t('rec.delete')}</button>
     </div>`.toString();

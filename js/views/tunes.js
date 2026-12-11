@@ -24,7 +24,7 @@ export default function tunes(main, params, { setTitle }) {
       <select name="type" aria-label="${t('tune.type')}"><option value="">${t('home.allTypes')}</option>${typeOptions(q0.get('type') || '')}</select>
       <select name="sort" aria-label="${t('sort.label')}">${SORTS.map((s) => html`<option value="${s}" ${s === q0.get('sort') ? 'selected' : ''}>${t('sort.' + s)}</option>`)}</select>
       <a class="btn" href="tunes/composers">${t('composers.title')}</a>
-      <a class="btn primary" href="tunes/new">${t('nav.add')}</a>
+      <a class="btn primary edit-only" href="tunes/new">${t('nav.add')}</a>
     </form>
     ${counts.size ? typeLinks() : ''}
     <p class="dim" id="count"></p>

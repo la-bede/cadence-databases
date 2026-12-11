@@ -15,7 +15,7 @@ export default function artist(main, params, ctx) {
     <h2>${t('artist.albums')}</h2>
     <ul class="tune-list">${albums.map((r) => html`<li><a href="recordings/${r.record_id}">${r.title}</a>
       <span class="meta">${t('rec.tracks', { n: r.tracks.length })}</span></li>`)}</ul>
-    <details class="manage">
+    <details class="manage edit-only">
       <summary>${t('artist.rename')}</summary>
       <form class="inline-form" id="ren">
         <input type="text" name="name" value="${a.name}" aria-label="${t('artist.rename')}">

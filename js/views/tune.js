@@ -49,7 +49,7 @@ export default function tunePage(main, params, ctx) {
         <a class="rec-link" href="tunes/${tune.tune_id}/recordings">${t('tune.recordingsCount', { n: recCount })}</a>
         <span class="dim">#${tune.tune_id}</span>
       </div>
-      <a class="add-setting no-print" href="tunes/${tune.tune_id}/settings/new">+ ${t('tune.addSetting')}</a>
+      <a class="add-setting no-print edit-only" href="tunes/${tune.tune_id}/settings/new">+ ${t('tune.addSetting')}</a>
     </div>
     ${tune.aliases.length ? html`<p class="aka-line">${t('tune.akaShort')} : ${tune.aliases.map((a) => a.alias).join(' · ')}</p>` : ''}
 
@@ -64,8 +64,8 @@ export default function tunePage(main, params, ctx) {
           ${sc.length ? html`<span class="dim"><a href="tunes/${tune.tune_id}#comment${sc[0].comment_id}">${t('tune.commentsOn', { n: sc.length })}</a></span>` : ''}
           <span class="setting-actions no-print">
             <button type="button" class="linkbtn muted" data-print>${t('tune.print')}</button>
-            <a class="linkbtn muted" href="tunes/${tune.tune_id}/settings/${s.setting_id}/edit">${t('tune.edit')}</a>
-            <button type="button" class="linkbtn muted danger" data-delsetting title="${t('tune.deleteSetting')}">${t('common.delete')}</button>
+            <a class="linkbtn muted edit-only" href="tunes/${tune.tune_id}/settings/${s.setting_id}/edit">${t('tune.edit')}</a>
+            <button type="button" class="linkbtn muted danger edit-only" data-delsetting title="${t('tune.deleteSetting')}">${t('common.delete')}</button>
           </span>
         </div>
         <div class="tabs no-print">
@@ -88,7 +88,7 @@ export default function tunePage(main, params, ctx) {
       </section>`;
     })}
 
-    <details class="manage no-print">
+    <details class="manage no-print edit-only">
       <summary>${t('tune.actions')}</summary>
       <div class="aliases">
         ${tune.aliases.length
@@ -130,13 +130,13 @@ export default function tunePage(main, params, ctx) {
         <div class="c-meta">
           <span>${c.username || '—'} · ${shortDate(c.date, lang)}${c.edited ? ' · ' + t('comments.edited', { date: shortDate(c.edited, lang) }) : ''}</span>
           ${c.setting_id && xOf.has(c.setting_id) ? html`<a href="tunes/${tune.tune_id}#setting${c.setting_id}">${t('comments.toSetting', { n: xOf.get(c.setting_id) })}</a>` : ''}
-          <button type="button" class="linkbtn muted" data-cedit>${t('comments.edit')}</button>
-          <button type="button" class="linkbtn muted danger" data-cdel>${t('comments.delete')}</button>
+          <button type="button" class="linkbtn muted edit-only" data-cedit>${t('comments.edit')}</button>
+          <button type="button" class="linkbtn muted danger edit-only" data-cdel>${t('comments.delete')}</button>
         </div>
         <div class="c-text">${textToHtml(c.text)}</div>
       </article>`)}
-      <h3>${t('comments.add')}</h3>
-      <form id="comment-form">
+      <h3 class="edit-only">${t('comments.add')}</h3>
+      <form id="comment-form" class="edit-only">
         <label for="c-setting">${t('comments.about')}</label>
         <select id="c-setting" name="setting">
           <option value="">${t('comments.general')}</option>
@@ -265,7 +265,7 @@ function gone(main, tune, { setTitle, render }) {
     <p>${t('gone.text', { id: tune.tune_id, date: shortDate(tune.status_date, getLang()) })}</p>
     <div class="actions">
       <a class="btn" href="tunes">${t('nav.tunes')}</a>
-      <button type="button" class="btn" id="restore">${t('gone.restore')}</button>
+      <button type="button" class="btn edit-only" id="restore">${t('gone.restore')}</button>
     </div>`.toString();
   $('#restore').addEventListener('click', async () => { await model.restoreTune(tune.tune_id); render(); });
 }

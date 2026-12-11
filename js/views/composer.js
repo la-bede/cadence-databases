@@ -14,7 +14,7 @@ export default function composer(main, params, ctx) {
     <p class="dim"><a href="tunes/composers">← ${t('composers.title')}</a></p>
     <h1>${c.name}</h1>
     <ul class="tune-list">${model.tunesOfComposer(c.composer_id).map((tu) => tuneLine(tu, { homonyms }))}</ul>
-    <details class="manage">
+    <details class="manage edit-only">
       <summary>${t('artist.rename')}</summary>
       <form class="inline-form" id="ren">
         <input type="text" name="name" value="${c.name}" aria-label="${t('artist.rename')}">

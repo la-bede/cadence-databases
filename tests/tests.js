@@ -7,10 +7,16 @@ import { matchAlbum, applyChoices, isGeneric, noteName } from '../js/match-album
 import { agree } from '../js/i18n.js';
 import { alignCues, cueAt, noteRange } from '../js/timing.js';
 import { csvField, toCsv, toJson } from '../js/export.js';
+import * as model from '../js/model.js';
+import { publicBackup, publicFiles, contentHash, changeSummary } from '../js/public-data.js';
 
 const results = [];
 function test(name, fn) {
   try { fn(); results.push([name, true]); } catch (e) { results.push([name, false, e.message]); }
+}
+const pending = [];
+function atest(name, fn) {
+  pending.push(Promise.resolve().then(fn).then(() => results.push([name, true]), (e) => results.push([name, false, e.message])));
 }
 function eq(a, b, msg = '') {
   const A = JSON.stringify(a);
@@ -290,7 +296,69 @@ test('toCsv / toJson', () => {
   eq(toJson(rows, ['tune_id', 'alias', 'name']), '[\n{"tune_id":"1","alias":"Cooley\'s","name":"Cooley\'s"},\n{"tune_id":"1","alias":"Joe Cooley","name":"Cooley\'s"}\n]\n');
 });
 
+// ------------------------------------------------ Base La Bède (published, read-only)
+// Last: initPublic switches the in-memory model to read-only for the rest of this page.
+const SAMPLE = {
+  format: 'cadence-databases-backup', version: 1, exported: '2026-12-11 10:00:00',
+  meta: { key: 'main', user_uuid: 'secret-uuid', username: 'La Bède', discogs_token: 'dtok', github_token: 'gtok', spotify_client_id: 'sp', pending_albums: [{ url: 'x' }], default_tempo: 180, counters: { tune: 3, setting: 4, record: 2, artist: 2, comment: 2, composer: 1 }, removed_types: [] },
+  tunes: [
+    { tune_id: 1, name: 'Filles de Montpellier, Les', type: 'Bourrée 3 temps', aliases: [], status: 'active', merged_into: null, status_date: null, date: '2026-12-01 10:00:00' },
+    { tune_id: 2, name: 'Drowsy Maggie', type: 'Reel', aliases: [{ alias: 'Maggie', date: '2026-12-02 10:00:00' }], status: 'active', merged_into: null, status_date: null, date: '2026-12-02 10:00:00' },
+  ],
+  settings: [
+    { setting_id: 1, tune_id: 1, meter: '3/4', unit: '1/8', key: 'G', mode: 'Gmajor', otherHeaders: [], body: '|:GAB c2d:|', date: '2026-12-01 10:00:00', updated: null, username: 'La Bède' },
+    { setting_id: 3, tune_id: 2, meter: '4/4', unit: '1/8', key: 'Edor', mode: 'Edorian', otherHeaders: [], body: '|:E2BE dEBE:|', date: '2026-12-02 10:00:00', updated: null, username: 'La Bède' },
+  ],
+  comments: [{ comment_id: 1, tune_id: 1, setting_id: 1, text: 'Belle', date: '2026-12-01 11:00:00', edited: null, username: 'La Bède' }],
+  artists: [{ artist_id: 1, name: 'Duo X', date: '2026-12-01 10:00:00' }],
+  composers: [],
+  recordings: [{ record_id: 1, artist_id: 1, title: 'Album', links: ['https://example.org/a'], date: '2026-12-01 10:00:00', tracks: [{ tunes: [{ title: 'Drowsy Maggie', tune_id: 2 }] }] }],
+  types: [{ name: 'Reel', meter: '4/4', unit: '1/8', builtin: true }, { name: 'Bourrée 3 temps', meter: '3/4', unit: '1/8', builtin: true }],
+};
+
+atest('Base La Bède: published without anything personal, lossless', async () => {
+  model.initPublic(structuredClone(SAMPLE));
+  eq(model.readOnly(), true);
+  const b = publicBackup();
+  eq(Object.keys(b.meta).sort(), ['counters', 'default_tempo', 'removed_types', 'username']);
+  eq(b.meta.counters, SAMPLE.meta.counters, 'counters kept: an id is never given twice');
+  for (const k of ['tunes', 'settings', 'comments', 'artists', 'recordings', 'types']) eq(b[k], SAMPLE[k], k);
+  const files = publicFiles(b);
+  for (const [path, text] of Object.entries(files)) {
+    for (const secret of ['secret-uuid', 'dtok', 'gtok', 'pending_albums', 'spotify_client_id']) if (text.includes(secret)) throw new Error(`${secret} in ${path}`);
+  }
+  const byKey = (o) => Object.fromEntries(Object.entries(o).sort(([x], [y]) => (x < y ? -1 : 1)));
+  eq(byKey(JSON.parse(files['cadence-databases.json'])), byKey(b), 'cadence-databases.json reads back as published');
+  eq(Object.keys(JSON.parse(files['cadence-index.json']).settings), ['1', '3']);
+});
+
+atest('Base La Bède: every write is refused', async () => {
+  model.initPublic(structuredClone(SAMPLE));
+  let refused = '';
+  try { await model.setMetaValue('username', 'x'); } catch (e) { refused = e.message; }
+  eq(refused, 'err.readOnly');
+});
+
+atest('Base La Bède: the fingerprint ignores order and date', async () => {
+  const a = structuredClone(SAMPLE);
+  const b = { ...structuredClone(SAMPLE), exported: '2030-01-01 00:00:00' };
+  b.tunes.reverse(); b.types.reverse(); b.meta = Object.fromEntries(Object.entries(b.meta).reverse());
+  eq(await contentHash(a), await contentHash(b));
+  b.tunes[0].name = 'Autre';
+  if (await contentHash(a) === await contentHash(b)) throw new Error('a change must change the fingerprint');
+});
+
+test('changeSummary', () => {
+  eq(changeSummary(null, SAMPLE), 'Première publication');
+  const after = structuredClone(SAMPLE);
+  after.tunes.push({ ...after.tunes[0], tune_id: 3 });
+  after.settings[0].body = '|:GAB c3:|';
+  after.recordings = [];
+  eq(changeSummary(SAMPLE, after), 'Publication — tunes : 1 ajouté ; settings : 1 modifié ; recordings : 1 retiré');
+});
+
 // ------------------------------------------------ report
+await Promise.all(pending);
 const ok = results.filter((r) => r[1]).length;
 document.getElementById('summary').innerHTML = `<span class="${ok === results.length ? 'ok' : 'ko'}">${ok}/${results.length} tests OK</span>`;
 document.getElementById('out').innerHTML = results

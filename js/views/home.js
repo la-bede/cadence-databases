@@ -4,6 +4,7 @@ import { t, getLang } from '../i18n.js';
 import { html, shortDate, $ } from '../util.js';
 import { tuneLine, typeOptions, typeLinks, bindTypeLinks, recordingLine } from '../components.js';
 import { mountListen } from '../listen.js';
+import { switchBase } from '../app.js';
 
 export default function home(main, params, { setTitle }) {
   setTitle('');
@@ -30,10 +31,12 @@ export default function home(main, params, { setTitle }) {
           })}</ul>
           ${lastRecording ? html`<h2>${t('home.lastRecording')}</h2><ul class="tune-list" id="last-rec">${recordingLine(lastRecording)}</ul>` : ''}`
         : html`<div class="notice">${t('home.empty')}</div>
-          <div class="actions"><a class="btn primary" href="tunes/new">${t('nav.add')}</a><a class="btn" href="import">${t('nav.import')}</a></div>`}
+          <div class="actions edit-only"><a class="btn primary" href="tunes/new">${t('nav.add')}</a><a class="btn" href="import">${t('nav.import')}</a></div>
+          ${model.readOnly() ? '' : html`<p class="muted">${t('home.discover')} <button type="button" class="btn" id="to-labede">${t('base.toLabede')}</button></p>`}`}
     </div>`.toString();
 
   bindTypeLinks(main);
+  $('#to-labede')?.addEventListener('click', () => switchBase('labede'));
   const form = $('#search');
   const update = () => {
     const q = form.q.value.trim();

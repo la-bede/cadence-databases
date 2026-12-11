@@ -1,7 +1,8 @@
 // cadence-databases — AGPL-3.0-or-later — /export: full backup, TheSession-data export
 import * as model from '../model.js';
-import { t } from '../i18n.js';
-import { html, $, $$, download } from '../util.js';
+import { t, tErr, getLang } from '../i18n.js';
+import { html, $, $$, download, toast, shortDate } from '../util.js';
+import { REPO, publish, loadPublished, markPublished, hasUnpublished } from '../public-data.js';
 import { downloadBackup } from '../components.js';
 import { exportFiles, exportZip, cadenceIndex } from '../export.js';
 
@@ -13,7 +14,7 @@ export default function exportView(main, params, ctx) {
   const [before, after] = t('exp.cadenceIntro').split('{cadence}');
   main.innerHTML = html`
     <h1>${t('exp.title')}</h1>
-    <p class="muted">${t('exp.where')} <a href="import#restore">${t('imp.restoreTitle')}</a>.</p>
+    <p class="muted edit-only">${t('exp.where')} <a href="import#restore">${t('imp.restoreTitle')}</a>.</p>
 
     <section class="panel">
       <h2>1. ${t('exp.backupTitle')}</h2>
@@ -37,7 +38,57 @@ export default function exportView(main, params, ctx) {
       <div class="actions">${names.map((n) => html`
         <button type="button" class="btn small" data-file="json/${n}.json">${n}.json</button>
         <button type="button" class="btn small" data-file="csv/${n}.csv">${n}.csv</button>`)}</div>
+    </section>
+
+    <section class="panel edit-only" id="publish">
+      <h2>4. ${t('pub.title')}</h2>
+      <p class="muted">${t('pub.intro')} <a href="https://github.com/${REPO}" target="_blank" rel="noopener">${REPO}</a>.</p>
+      <p class="dim" id="pub-status"></p>
+      ${model.S.meta.github_token
+        ? html`<div class="actions"><button type="button" class="btn primary" id="pub-go">${t('pub.button')}</button></div>`
+        : html`<p class="help">${t('pub.noToken')} <a href="preferences">${t('nav.prefs')}</a>.</p>`}
+      <h3>${t('pub.loadTitle')}</h3>
+      <p class="help">${t('pub.loadHelp')}</p>
+      <div class="actions"><button type="button" class="btn" id="pub-load">${t('pub.load')}</button></div>
     </section>`.toString();
+
+  const status = async () => {
+    const at = model.S.meta.published_at;
+    const lines = [at ? t('pub.last', { date: shortDate(at, getLang()) }) : t('pub.never')];
+    if (at && await hasUnpublished()) lines.push(t('base.unpublished'));
+    $('#pub-status').textContent = lines.join(' · ');
+  };
+  if (!model.readOnly()) void status();
+  $('#pub-go')?.addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    $('#pub-status').textContent = t('pub.running');
+    try {
+      let r = await publish();
+      if (r.conflict) {
+        if (!confirm(t('pub.conflict', { date: r.publishedAt ? shortDate(r.publishedAt, getLang()) : '—' }))) { await status(); return; }
+        r = await publish({ force: true });
+      }
+      toast(r.unchanged ? t('pub.unchanged') : t('pub.done'));
+      await status();
+      ctx.render();
+    } catch (err) {
+      $('#pub-status').textContent = tErr(err);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+  $('#pub-load').addEventListener('click', async () => {
+    if (!confirm(t('pub.loadConfirm'))) return;
+    try {
+      const published = await loadPublished();
+      downloadBackup();
+      await model.restoreBackup(published);
+      await markPublished(published);
+      toast(t('pub.loaded'));
+      ctx.render();
+    } catch (err) { toast(tErr(err)); }
+  });
   $('#cadence-index').addEventListener('click', () => download('cadence-index.json', JSON.stringify(cadenceIndex(), null, 1), 'application/json;charset=utf-8'));
 
   $('#zip').addEventListener('click', () => download(`cadence-databases-export-${today()}.zip`, exportZip({ extra: $('#with-extra').checked })));

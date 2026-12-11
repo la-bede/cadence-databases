@@ -21,7 +21,7 @@ export default function recordings(main, params, { setTitle }) {
     <div class="search-bar">
       <input type="search" id="rq" placeholder="${t('sum.filter')}" aria-label="${t('sum.filter')}">
       <select id="rsort" aria-label="${t('sort.label')}">${SORTS.map((s) => html`<option value="${s}" ${s === sort0 ? 'selected' : ''}>${t('sort.' + s)}</option>`)}</select>
-      <a class="btn primary" href="recordings/new">${t('rec.add')}</a>
+      <a class="btn primary edit-only" href="recordings/new">${t('rec.add')}</a>
       <a class="btn" href="recordings/artists">${t('rec.artists')}</a>
     </div>
     <p class="dim" id="rcount"></p>

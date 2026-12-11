@@ -6,6 +6,13 @@ Votre recueil personnel de tunes en notation ABC, sur le modèle de [thesession.
 
 Aucun compte, aucune installation : tout se passe dans votre navigateur, sur ordinateur comme sur smartphone.
 
+## Deux bases : Ma base et la Base La Bède
+
+- **Ma base** (par défaut) : votre propre base, enregistrée dans votre navigateur. Vous y ajoutez, importez et modifiez vos tunes.
+- **Base La Bède** : la base du mainteneur du site, publiée et lisible par tous, en lecture seule. Ses données sont sous licence [ODbL](https://opendatacommons.org/licenses/odbl/1-0/) et téléchargeables sur [github.com/la-bede/cadence-databases-data](https://github.com/la-bede/cadence-databases-data).
+
+On passe de l'une à l'autre en bas de chaque page. Une seule base est affichée à la fois.
+
 ## Ce que vous pouvez faire
 
 ### Retrouver un air en l'écoutant
@@ -54,6 +61,10 @@ Sources d'import des tracklists :
 - **Exporter** produit un zip au format de [TheSession-data](https://github.com/adactio/TheSession-data) (`tunes`, `aliases`, `recordings`, en JSON et CSV), plus des fichiers complémentaires (commentaires, artistes, compositeurs, albums, types, tunes supprimés ou fusionnés). Ce zip peut être réimporté.
 - **Index pour Cadence** : un fichier au [format de reconnaissance de Cadence](https://github.com/Batpapa/Cadence/blob/main/docs/recognition-index-format.md), à ajouter dans les réglages de l'analyseur de l'app Cadence pour y reconnaître vos tunes.
 
+### Publier la Base La Bède (mainteneur)
+
+Dans **Ma base**, avec un jeton GitHub enregistré dans les Préférences, **Exporter › Base La Bède › Publier** envoie la base dans le dépôt de données, en un seul commit : elle est en ligne une à deux minutes plus tard. Un bandeau signale les modifications non publiées. Sur un autre appareil, **Charger la Base La Bède** copie la base publiée dans Ma base pour la modifier. Seul un compte autorisé sur le dépôt de données peut publier.
+
 ### Préférences
 
 Pseudo (repris dans les exports), tempo par défaut des tunes sans Q: (180 noires par minute), types, jeton Discogs, et purge de la base (après une sauvegarde). La langue (français ou anglais) et le thème d'affichage se choisissent en bas de chaque page.
@@ -70,6 +81,15 @@ Pseudo (repris dans les exports), tempo par défaut des tunes sans Q: (180 noire
 - L'écoute au micro demande l'autorisation du navigateur. Les liens vers un tune reconnu ouvrent sa page dans le même onglet, sauf pendant une écoute (nouvel onglet, pour ne pas l'interrompre).
 
 ## Pour les développeurs
+
+### Base La Bède (dépôt de données)
+
+- Dépôt : [`la-bede/cadence-databases-data`](https://github.com/la-bede/cadence-databases-data), publié par GitHub Pages sur `https://la-bede.github.io/cadence-databases-data/`. Il est entièrement écrit par le bouton « Publier » (`js/public-data.js`) : `cadence-databases.json` (base complète, format sauvegarde, lue par le site), `cadence-index.json`, `json/`, `csv/`, `extra/` (TheSession-data), `README.md`, `LICENSE` (ODbL), `.nojekyll`.
+- Rien de personnel n'est publié : ni l'identifiant du navigateur, ni les jetons, ni les albums en attente, ni les réglages Spotify (liste blanche `PUBLIC_META`).
+- Le site lit `cadence-databases.json` et non le format TheSession-data, qui ne restitue pas tout (les compteurs de numéros, par exemple).
+- Publication : API Git Data de GitHub (un commit pour tous les fichiers), jeton *fine-grained* limité au dépôt de données (*Contents : Read and write*). Si la base publiée a changé depuis la dernière publication de ce navigateur, le site demande confirmation avant de la remplacer.
+- En Base La Bède, `model.readOnly()` est vrai : les éléments `.edit-only` sont masqués et toute écriture est refusée (`err.readOnly`).
+- Pour tester avec une autre adresse de données : `localStorage.setItem('cdb.dataUrl', 'http://…/')` dans la console.
 
 ### Lancer en local
 

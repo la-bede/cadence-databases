@@ -10,6 +10,7 @@
 //   page → widget  { type: 'cadence-index', index, hint }   hint: the widget's line at rest
 //   widget → page  { type: 'cadence-embed-runs', count }      → the frame grows to show the analyses
 import { cadenceIndex } from './export.js';
+import { readOnly } from './model.js';
 import { getLang, t } from './i18n.js';
 
 const EMBED = 'vendor/cadence-embed/TuneAnalyser/thesession-embed/';
@@ -46,7 +47,7 @@ export function mountListen(container, { title = '', index = null } = {}) {
     const msg = e.data || {};
     if (msg.type === 'cadence-embed-ready') {
       frame.contentWindow.postMessage({ type: 'cadence-theme', theme: currentTheme() }, location.origin);
-      frame.contentWindow.postMessage({ type: 'cadence-index', index: index ?? cadenceIndex(site), hint: t('home.listenHint') }, location.origin);
+      frame.contentWindow.postMessage({ type: 'cadence-index', index: index ?? cadenceIndex(site), hint: t(readOnly() ? 'home.listenHintLabede' : 'home.listenHint') }, location.origin);
     } else if (msg.type === 'cadence-embed-runs') {
       frame.classList.toggle('has-runs', msg.count > 0);
     }

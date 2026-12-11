@@ -2,7 +2,7 @@
 // Business logic. All reads are synchronous on the in-memory state; every
 // mutation is persisted atomically through db.commit().
 
-import { loadAll, commit, clearAll, STORES } from './db.js';
+import { loadAll, commit as dbCommit, clearAll as dbClearAll, STORES } from './db.js';
 import { DEFAULT_TYPES, OTHER, OTHER_TYPE } from './types.js';
 import { keyToMode } from './abc.js';
 import { stripTrackLabels } from './match-albums.js';
@@ -20,6 +20,27 @@ export const S = {
 };
 
 const COUNTERS = ['tune', 'setting', 'record', 'artist', 'comment', 'composer'];
+
+// ---------------------------------------------------------------- the two bases
+// « Ma base » is the visitor's own, in IndexedDB (init). « Base La Bède » is the published one
+// (public-data.js), held in memory only and read-only (initPublic): every write is refused, as a
+// safeguard behind the interface, which hides the editing controls.
+
+let readOnlyMode = false;
+export const readOnly = () => readOnlyMode;
+
+async function commit(ops) {
+  if (readOnlyMode) throw new Error('err.readOnly');
+  return dbCommit(ops);
+}
+
+async function clearAll() {
+  if (readOnlyMode) throw new Error('err.readOnly');
+  return dbClearAll();
+}
+
+/** Personal secrets: never written into backup files, never published. */
+export const SECRET_META = ['discogs_token', 'github_token'];
 
 // ---------------------------------------------------------------- init
 
@@ -565,9 +586,9 @@ export const dropPendingAlbum = (url) => setMetaValue('pending_albums', pendingA
 
 /** Empties the database; identifier, username and import tokens are kept. */
 export async function clearDatabase() {
-  const { user_uuid, username: name, discogs_token, spotify_client_id, default_tempo, created } = S.meta;
+  const { user_uuid, username: name, discogs_token, github_token, spotify_client_id, default_tempo, created } = S.meta;
   await clearAll();
-  await commit([{ store: 'meta', put: { key: 'main', user_uuid, username: name, discogs_token, spotify_client_id, default_tempo, created, counters: {} } }]);
+  await commit([{ store: 'meta', put: { key: 'main', user_uuid, username: name, discogs_token, github_token, spotify_client_id, default_tempo, created, counters: {} } }]);
   await init();
 }
 
@@ -737,14 +758,25 @@ export async function linkTrackTune(recordId, trackIdx, tuneIdx, tuneId) {
 
 // ---------------------------------------------------------------- backup / restore
 
+/** Base La Bède: a published backup object, in memory and read-only (nothing touches IndexedDB). */
+export function initPublic(obj) {
+  if (!obj || obj.format !== 'cadence-databases-backup') throw new Error('err.badBackup');
+  readOnlyMode = true;
+  for (const name of Object.keys(STORES)) {
+    if (name === 'meta') continue;
+    S[name] = new Map((obj[name] || []).map((o) => [o[STORES[name]], o]));
+  }
+  S.meta = { counters: {}, ...obj.meta, key: 'main' };
+}
+
 export function backupObject() {
   const dump = (m) => [...m.values()];
   return {
     format: 'cadence-databases-backup',
     version: 1,
     exported: stamp(),
-    // the Discogs token is a personal secret: never written into backup files
-    meta: { ...S.meta, discogs_token: undefined },
+    // personal secrets (Discogs, GitHub tokens): never written into backup files
+    meta: { ...S.meta, ...Object.fromEntries(SECRET_META.map((k) => [k, undefined])) },
     tunes: dump(S.tunes),
     settings: dump(S.settings),
     comments: dump(S.comments),
@@ -760,7 +792,9 @@ export async function restoreBackup(obj) {
   if (!obj || obj.format !== 'cadence-databases-backup') throw new Error('err.badBackup');
   await clearAll();
   const ops = [];
-  const meta = { ...obj.meta, key: 'main', discogs_token: S.meta?.discogs_token || obj.meta?.discogs_token || '' };
+  // this browser's own: its id and its secrets stay (a published base carries none of them)
+  const meta = { ...obj.meta, key: 'main', user_uuid: obj.meta?.user_uuid || S.meta?.user_uuid || uuid() };
+  for (const k of SECRET_META) meta[k] = S.meta?.[k] || obj.meta?.[k] || '';
   ops.push({ store: 'meta', put: meta });
   for (const name of Object.keys(STORES)) {
     if (name === 'meta') continue;
