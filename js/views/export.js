@@ -1,8 +1,8 @@
 // cadence-databases — AGPL-3.0-or-later — /export: full backup, TheSession-data export
 import * as model from '../model.js';
 import { t, tErr, getLang } from '../i18n.js';
-import { html, $, $$, download, toast, shortDate } from '../util.js';
-import { REPO, publish, loadPublished, markPublished, hasUnpublished } from '../public-data.js';
+import { html, $, $$, download, toast, shortDate, copyText } from '../util.js';
+import { REPO, publish, loadPublished, markPublished, hasUnpublished, publishedIndexUrl } from '../public-data.js';
 import { downloadBackup } from '../components.js';
 import { exportFiles, exportZip, cadenceIndex } from '../export.js';
 
@@ -27,6 +27,10 @@ export default function exportView(main, params, ctx) {
       <p class="muted">${before}<a href="https://batpapa.github.io/Cadence/" target="_blank" rel="noopener">Cadence</a>${after}</p>
       <p class="help">${t('exp.cadenceWarn')}</p>
       <div class="actions"><button type="button" class="btn primary" id="cadence-index">${t('exp.cadence')}</button></div>
+      <h3>${t('exp.labedeIndexTitle')}</h3>
+      <p class="help">${t('exp.labedeIndexHelp')}</p>
+      <div class="inline-form"><input type="text" id="labede-index" value="${publishedIndexUrl()}" readonly aria-label="${t('exp.labedeIndexTitle')}" style="flex:1 1 320px">
+        <button type="button" class="btn" id="copy-labede-index">${t('exp.copyLink')}</button></div>
     </section>
 
     <section class="panel">
@@ -89,6 +93,8 @@ export default function exportView(main, params, ctx) {
       ctx.render();
     } catch (err) { toast(tErr(err)); }
   });
+  $('#labede-index').addEventListener('focus', (e) => e.target.select());
+  $('#copy-labede-index').addEventListener('click', async () => { if (await copyText(publishedIndexUrl())) toast(t('exp.linkCopied')); });
   $('#cadence-index').addEventListener('click', () => download('cadence-index.json', JSON.stringify(cadenceIndex(), null, 1), 'application/json;charset=utf-8'));
 
   $('#zip').addEventListener('click', () => download(`cadence-databases-export-${today()}.zip`, exportZip({ extra: $('#with-extra').checked })));

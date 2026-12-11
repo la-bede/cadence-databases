@@ -14,10 +14,14 @@ import { stamp } from './util.js';
 export const REPO = 'la-bede/cadence-databases-data';
 const BRANCH = 'main';
 export const DATA_FILE = 'cadence-databases.json';
+export const INDEX_FILE = 'cadence-index.json';
 const DEFAULT_DATA_URL = 'https://la-bede.github.io/cadence-databases-data/';
 const CACHE = 'cdb-public';
 /** The id of each kind of record (db.js STORES). */
 const STORE_KEYS = { tunes: 'tune_id', settings: 'setting_id', comments: 'comment_id', artists: 'artist_id', composers: 'composer_id', recordings: 'record_id', types: 'name' };
+
+/** The address of Base La Bède's recognition index, to add in Cadence (analyser › recognition indexes). */
+export const publishedIndexUrl = () => dataUrl() + INDEX_FILE;
 
 /** Where the published base is read from; `localStorage['cdb.dataUrl']` overrides it (development). */
 export function dataUrl() {
@@ -135,7 +139,7 @@ export function publicFiles(b = publicBackup()) {
     LICENSE: LICENSE_TEXT,
     '.nojekyll': '\n',
     [DATA_FILE]: backupText(b),
-    'cadence-index.json': JSON.stringify(cadenceIndex(), null, 1) + '\n',
+    [INDEX_FILE]: JSON.stringify(cadenceIndex(), null, 1) + '\n',
     ...exportFiles(),
   };
 }

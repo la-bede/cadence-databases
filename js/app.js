@@ -3,9 +3,9 @@
 
 import * as model from './model.js';
 import { t, tErr, getLang, setLang, LANGS } from './i18n.js';
-import { html, $, toast, shortDate } from './util.js';
+import { html, $, toast, shortDate, copyText } from './util.js';
 import { BASE_PATH, url } from './paths.js';
-import { chosenBase, chooseBase, loadPublished, hasUnpublished } from './public-data.js';
+import { chosenBase, chooseBase, loadPublished, hasUnpublished, publishedIndexUrl } from './public-data.js';
 
 export { url };
 
@@ -185,6 +185,7 @@ async function renderBanner() {
   const el = $('#base-banner');
   if (model.readOnly()) {
     el.innerHTML = html`<span>${t('base.labedeBanner', { date: publishedAt ? shortDate(publishedAt, getLang()) : '—' })}</span>
+      <button type="button" class="linkbtn" data-copy-index title="${publishedIndexUrl()}">${t('base.copyIndex')}</button>
       <button type="button" class="linkbtn" data-base="local">${t('base.toLocal')}</button>`.toString();
   } else if (model.S.meta?.github_token && await hasUnpublished()) {
     el.innerHTML = html`<span>${t('base.unpublished')}</span> <a href="export#publish">${t('pub.button')}</a>`.toString();
@@ -194,6 +195,7 @@ async function renderBanner() {
   }
   el.hidden = false;
   el.querySelector('[data-base]')?.addEventListener('click', (e) => switchBase(e.target.dataset.base));
+  el.querySelector('[data-copy-index]')?.addEventListener('click', async () => { if (await copyText(publishedIndexUrl())) toast(t('exp.linkCopied')); });
 }
 
 /** In Base La Bède, in place of a page that changes the base. */
