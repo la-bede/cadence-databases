@@ -1,13 +1,77 @@
 # cadence-databases
 
-Base de données personnelle de tunes en notation ABC, sur le modèle de [thesession.org](https://thesession.org), généraliste (trad français, gallois, suédois, irlandais…).
-Objectif à terme : fournir un index de reconnaissance à l'app [Cadence](https://batpapa.github.io/Cadence/).
+Votre recueil personnel de tunes en notation ABC, sur le modèle de [thesession.org](https://thesession.org), pour tous les répertoires (trad français, gallois, suédois, irlandais…).
 
-Adresse : `https://la-bede.github.io/cadence-databases/`.
+**Ouvrir l'application : <https://la-bede.github.io/cadence-databases/>**
 
-Licence : [AGPL-3.0](LICENSE). Bibliothèques embarquées : [abcjs](https://abcjs.net) 6.7.3 (MIT) et [fflate](https://github.com/101arrowz/fflate) 0.8 (MIT), dans `vendor/`. Widget de reconnaissance de [Cadence](https://github.com/Batpapa/Cadence) (AGPL-3.0), version modifiée, dans `vendor/cadence-embed/` (voir plus bas).
+Aucun compte, aucune installation : tout se passe dans votre navigateur, sur ordinateur comme sur smartphone.
 
-## Lancer en local
+## Ce que vous pouvez faire
+
+### Retrouver un air en l'écoutant
+
+Sur l'accueil, sous la barre de recherche, appuyez sur **Écouter** : jouez ou faites écouter un air au micro, et il est reconnu parmi les tunes de votre base. L'onglet **Fichier** analyse un enregistrement. Le nom de l'air mène directement à sa page.
+
+La reconnaissance utilise le moteur de l'app [Cadence](https://batpapa.github.io/Cadence/). Elle ne cherche que dans votre base, et un tune que vous venez d'ajouter est reconnu tout de suite. Le son ne quitte pas votre appareil.
+
+### Noter et jouer vos tunes
+
+- **Pages de tunes** : partition (lecture avec curseur et tempo modifiable, impression) et texte ABC (télécharger, copier). Plusieurs versions (settings) par tune, titres alternatifs (avec « définir comme titre principal »), type, compositeur, commentaires liés à une version.
+- **Éditeur ABC** : coloration du texte, aperçu de la partition en direct, lecture avec curseur synchronisé sur la partition et dans le texte. Titre (T:) et type (R:) sont remplis automatiquement ; mesure (M:) et durée de note (L:) sont proposées selon le type (type « Autre » : saisie libre).
+- **Types** : une liste par défaut (Bourrée 3 temps en 3/4, Polka en 2/4…), noms jamais traduits. Vous pouvez en ajouter, depuis le formulaire ou les Préférences, avec leurs M: et L: par défaut.
+- **Synthèse** : tous les settings par ordre d'ajout, articles reportés en fin de titre (« Filles de Montpellier, Les »).
+- **Compositeurs** : une page par compositeur, renseigné depuis la page d'un tune ou par le champ C: à l'import.
+- **Supprimer ou fusionner** : un tune supprimé affiche « 410 — Gone » ; un tune fusionné renvoie vers celui qui le remplace. Supprimer le dernier setting supprime le tune. Un numéro de tune n'est jamais réattribué.
+
+### Relier vos tunes aux enregistrements
+
+- **Recordings** : une page par album, par artiste, et la liste des enregistrements de chaque tune. Saisie à la main ou import d'une tracklist, puis découpe des suites (`/`, ` - `, ` – `, ` — `, ` + `) avec un aperçu modifiable.
+- **Associer une plage à un tune** : à la main, ou proposé puis validé lors de l'import d'un recueil. Le titre de la plage devient alors un titre alternatif du tune (sauf les rangs de suite, « (2/4) »).
+
+Sources d'import des tracklists :
+
+| Source | Sur le site en ligne | Avec `serve.py` (voir *Pour les développeurs*) |
+|---|---|---|
+| Bandcamp (album, ou page d'artiste/label pour choisir un album) | bookmarklet fourni + collage | direct |
+| Deezer | direct | direct |
+| Spotify | connexion Spotify, avec un Client ID à créer sur developer.spotify.com | direct (page d'intégration publique) |
+| violoneux.fr | collage | direct |
+| Discogs | jeton personnel (Préférences) | idem |
+| Texte collé | ✓ | ✓ |
+
+### Importer un recueil ABC
+
+**Importer** accepte un fichier `.abc` de plusieurs tunes, enregistré en une seule fois (tout ou rien) :
+
+- L'ABC garde X, T, R, M, L, K, P et les lignes `%%`. Les T: suivants deviennent des titres alternatifs, C: le compositeur, la 1re ligne S: et les N: un commentaire.
+- Option « X: = numéro du tune » : un X: répété ajoute un setting au même tune. Ces numéros doivent être libres dans la base.
+- Une ligne `%redirect 67 5` en tête de fichier fait renvoyer le tune 67 vers le tune 5.
+- Une ligne `%date 2020-12-25` dans un tune donne sa date d'ajout. Si le recueil est déjà importé, les dates peuvent être mises à jour seules.
+- Les albums cités dans les S: sont ensuite proposés pour validation avant enregistrement.
+
+### Exporter et partager
+
+- **Exporter** produit un zip au format de [TheSession-data](https://github.com/adactio/TheSession-data) (`tunes`, `aliases`, `recordings`, en JSON et CSV), plus des fichiers complémentaires (commentaires, artistes, compositeurs, albums, types, tunes supprimés ou fusionnés). Ce zip peut être réimporté.
+- **Index pour Cadence** : un fichier au [format de reconnaissance de Cadence](https://github.com/Batpapa/Cadence/blob/main/docs/recognition-index-format.md), à ajouter dans les réglages de l'analyseur de l'app Cadence pour y reconnaître vos tunes.
+
+### Préférences
+
+Pseudo (repris dans les exports), tempo par défaut des tunes sans Q: (180 noires par minute), types, jeton Discogs, et purge de la base (après une sauvegarde). La langue (français ou anglais) et le thème d'affichage se choisissent en bas de chaque page.
+
+## Vos données
+
+- Ni compte ni e-mail : votre base vit dans votre navigateur. Un identifiant aléatoire est créé à la première visite et n'est jamais transmis.
+- **Chaque navigateur a sa propre base** : celle de votre ordinateur et celle de votre smartphone sont distinctes. Pour passer de l'un à l'autre : **Exporter › Sauvegarde complète**, puis **Importer › Restaurer une base complète** sur l'autre appareil. La restauration remplace toute la base, après avoir téléchargé la base actuelle.
+- **Faites des sauvegardes régulières** : effacer les données du navigateur efface la base.
+
+## Limites connues
+
+- La lecture des partitions télécharge les sons d'instruments depuis le dépôt public d'abcjs : elle demande une connexion.
+- L'écoute au micro demande l'autorisation du navigateur. Les liens vers un tune reconnu ouvrent sa page dans le même onglet, sauf pendant une écoute (nouvel onglet, pour ne pas l'interrompre).
+
+## Pour les développeurs
+
+### Lancer en local
 
 Prérequis : Python 3 (aucune autre installation, aucune étape de build).
 
@@ -18,52 +82,19 @@ python serve.py
 - PC : <http://localhost:8000/cadence-databases/>
 - Smartphone Android sur le même Wi-Fi : l'adresse `http://<IP-du-PC>:8000/cadence-databases/` affichée au démarrage.
 
-`serve.py` reproduit le fonctionnement de GitHub Pages (site sous `/cadence-databases/`, toutes les routes servent l'application). Il fournit aussi un petit proxy en lecture seule, utilisé par les imports Bandcamp et Spotify.
+`serve.py` reproduit le fonctionnement de GitHub Pages (site sous `/cadence-databases/`, toutes les routes servent l'application). Il fournit aussi un petit proxy en lecture seule, utilisé par les imports Bandcamp, Spotify et violoneux.fr. Attention : `localhost` et l'adresse IP du PC sont deux bases distinctes.
 
-## Identification et données (modèle « local-first »)
+### Adresses des pages
 
-- Ni compte, ni e-mail. La base vit dans le navigateur (IndexedDB) ; un identifiant aléatoire (UUID) est créé à la première visite et n'est jamais transmis.
-- Le pseudo (Préférences) alimente le champ `username` des exports.
-- **Chaque navigateur et chaque adresse a sa propre base** : `localhost` et l'adresse IP du PC sont deux bases distinctes, et le smartphone a la sienne. Pour transférer une base, utilisez **Exporter › Sauvegarde complète**, puis **Importer › Restaurer une base complète** sur l'autre appareil.
-- Faites des sauvegardes régulières : effacer les données du navigateur efface la base.
+- Tunes : `/tunes/{tune_id}`, settings ancrés `#setting{setting_id}` (numérotation globale, par ordre d'ajout) ; compositeurs : `/tunes/composers/{composer_id}`.
+- Recordings : `/recordings/{record_id}`, `/recordings/artists/{artist_id}`, `/tunes/{tune_id}/recordings`.
+- Synthèse : `/synthese` ; import : `/import` (albums à valider : `/import/albums`) ; export : `/export`.
+- Un tune supprimé est servi avec `noindex`. GitHub Pages ne renvoie que des statuts 200 ou 404 : le « 410 » et la redirection après fusion sont gérés par l'application, et le fichier `extra/tombstones` de l'export les transmet aux outils qui lisent les données.
+- L'identifiant de l'index pour Cadence et les numéros de tunes et de settings ne doivent jamais changer : les analyses de Cadence les enregistrent.
 
-## Fonctions
+### Widget « Écouter » (Cadence embarqué)
 
-- **Tunes** : `/tunes/{tune_id}`, settings ancrés `#setting{setting_id}` (numérotation globale, par ordre d'ajout). Onglets Partition (lecture avec tempo modifiable, curseur, impression) et ABC (télécharger, copier). Titres alternatifs (avec « définir comme titre principal »), type modifiable, commentaires liés aux settings (aller-retour par lien, modification, suppression).
-- **Éditeur ABC** : coloration à la michaeleskin.com/abc, aperçu en direct, lecture/pause avec curseur synchronisé sur la partition et dans le texte. T: et R: sont gérés automatiquement, M: et L: sont proposés selon le type (type « Autre » : saisie manuelle).
-- **Types** : table par défaut (Bourrée 3 temps 3/4, Polka 2/4…), noms jamais traduits. On peut en ajouter depuis le formulaire ou les Préférences, avec leurs M: et L: par défaut.
-- **Suppression / fusion** : un tune supprimé affiche « 410 — Gone » (avec `noindex`) ; un tune fusionné redirige vers le tune cible. Supprimer le dernier setting supprime le tune. Un identifiant n'est jamais réattribué.
-- **Recordings** : `/recordings/{record_id}`, `/recordings/artists/{artist_id}`, `/tunes/{tune_id}/recordings`. Saisie manuelle ou import (Bandcamp, Discogs, Deezer, Spotify, violoneux.fr, texte collé), avec boutons vers les sources, puis découpe des sets (`/`, ` - `, ` – `, ` — `, ` + `) avec aperçu modifiable. L'appairage piste → tune est manuel, ou proposé puis validé lors de l'import d'un recueil.
-- **Titres d'albums** : quand une plage est associée à un tune, son titre devient un titre alternatif (sauf les rangs de suite, « (2/4) »).
-- **Préférences** : tempo par défaut des tunes sans Q: (180 noires par minute), types, purge de la base (avec sauvegarde préalable).
-- **Synthèse** (`/synthese`) : tous les settings par ordre chronologique, articles reportés en fin de titre (« Filles de Montpellier, Les »).
-- **Compositeurs** : `/tunes/composers/{composer_id}`, définis depuis la page d'un tune ou par le champ C: à l'import.
-- **Importer** (`/import`), partie 1 : restaure une sauvegarde `.json` ou un export `.zip` (remplace toute la base, après téléchargement de l'actuelle).
-- **Importer** (`/import`), partie 2 : fichier `.abc` multi-tunes, importé en une seule fois (tout ou rien).
-  - L'ABC garde X, T, R, M, L, K, P et les lignes `%%`. Les T: suivants deviennent des titres alternatifs, C: le compositeur, la 1re ligne S: et les N: un commentaire.
-  - Option « X: = tune_id » : un X: répété ajoute un setting au même tune. Elle demande que ces numéros soient libres dans la base.
-  - Une ligne `%redirect 67 5` en tête de fichier fait rediriger `/tunes/67` vers `/tunes/5`.
-  - Une ligne `%date 2020-12-25` dans un tune donne sa date d'ajout. Si le recueil est déjà importé, les dates peuvent être mises à jour seules.
-  - Les albums cités dans les S: sont ensuite proposés sur `/import/albums`, à valider avant enregistrement.
-- **Exporter** (`/export`) : format [TheSession-data](https://github.com/adactio/TheSession-data) (`json/` et `csv/` : `tunes`, `aliases`, `recordings`), plus les fichiers complémentaires `extra/` (commentaires, artistes, compositeurs, métadonnées d'albums, types, tunes supprimés ou fusionnés). Ce zip peut aussi être réimporté.
-
-- **Index pour Cadence** (`/export`, partie 2) : fichier au [format de reconnaissance de Cadence](https://github.com/Batpapa/Cadence/blob/main/docs/recognition-index-format.md). Son identifiant et les numéros de tunes et de settings ne doivent jamais changer.
-- **Écouter** (accueil, sous la recherche) : le widget de reconnaissance de Cadence, limité aux tunes de la base. Un appui sur « Écouter » lance l'écoute du micro ; l'onglet « Fichier » analyse un enregistrement. L'index est calculé à partir de la base à chaque affichage de l'accueil : un tune ajouté est reconnu sans rien exporter, et l'index passe de la page au widget dans le navigateur, sans serveur.
-
-### Imports de tracklists
-
-| Source | En local (`serve.py`) | En ligne (GitHub Pages) |
-|---|---|---|
-| Bandcamp (album, ou page d'artiste/label pour choisir un album) | via le proxy | bookmarklet fourni + collage |
-| Deezer | API publique | API publique |
-| Spotify | via le proxy (page d'intégration publique) | connexion Spotify, avec un Client ID à créer sur developer.spotify.com |
-| violoneux.fr | via le proxy | collage |
-| Discogs | jeton personnel requis (Préférences) | idem |
-| Texte collé | ✓ | ✓ |
-
-## Widget Cadence embarqué
-
-`vendor/cadence-embed/` contient le widget de reconnaissance de Cadence (`TuneAnalyser/thesession-embed/`), compilé avec une petite modification : le paramètre `index=parent`, qui lui fait reconnaître l'index envoyé par la page (`js/listen.js`) au lieu de celui de TheSession. Le dépôt de Cadence n'est pas modifié : la modification est gardée dans `vendor/cadence-embed/cadence.patch`, et `SOURCE.md` donne le commit de Cadence utilisé.
+`vendor/cadence-embed/` contient le widget de reconnaissance de Cadence (`TuneAnalyser/thesession-embed/`), compilé avec une modification : le paramètre `index=parent`, qui lui fait reconnaître l'index envoyé par la page (`js/listen.js`, à partir de `cadenceIndex()`) au lieu de celui de TheSession, et prendre le thème de la page. Le dépôt de Cadence n'est pas modifié : la modification est gardée dans `vendor/cadence-embed/cadence.patch`, et `SOURCE.md` donne le commit de Cadence utilisé.
 
 Mettre à jour le moteur (Node.js requis, clone de Cadence dans `../Cadence`) :
 
@@ -74,7 +105,7 @@ tools/update-cadence-embed.sh
 
 Le script prend la dernière version de Cadence, réapplique le patch (il s'arrête en cas de conflit), lance les vérifications de Cadence (`tsc`, tests), compile, puis remplace les fichiers de `vendor/cadence-embed/` par ceux dont le widget a besoin. Pour travailler sur la modification elle-même : changer le code dans `../Cadence`, puis `tools/update-cadence-embed.sh --here`.
 
-## Tests
+### Tests
 
 Avec `python serve.py` lancé :
 
@@ -82,7 +113,6 @@ Avec `python serve.py` lancé :
 - scénario complet : `tests/e2e.html`. **Attention, ce scénario efface la base de l'adresse sur laquelle il tourne** : lancez-le sur un port dédié (`python serve.py 8765`, puis <http://localhost:8765/cadence-databases/tests/e2e.html>).
 - widget « Écouter » seul, avec un index fixe de deux airs, dans chaque thème : <http://localhost:8000/cadence-databases/tests/listen-widget.html?theme=cadence-dark> (ne touche pas à la base).
 
-## Limites connues
+### Licence
 
-- GitHub Pages ne peut renvoyer que des statuts 200 ou 404. Le « 410 » et la redirection après fusion sont donc gérés par l'application, et le fichier `extra/tombstones` les transmet aux outils qui lisent les données.
-- La lecture audio télécharge les sons d'instruments depuis le dépôt public d'abcjs.
+[AGPL-3.0](LICENSE). Bibliothèques embarquées, dans `vendor/` : [abcjs](https://abcjs.net) 6.7.3 (MIT), [fflate](https://github.com/101arrowz/fflate) 0.8 (MIT), et le widget de reconnaissance de [Cadence](https://github.com/Batpapa/Cadence) (AGPL-3.0), version modifiée (voir plus haut).
