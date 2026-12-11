@@ -3,6 +3,7 @@ import * as model from '../model.js';
 import { t, getLang } from '../i18n.js';
 import { html, shortDate, $ } from '../util.js';
 import { tuneLine, typeOptions, typeLinks, bindTypeLinks, recordingLine } from '../components.js';
+import { mountListen } from '../listen.js';
 
 export default function home(main, params, { setTitle }) {
   setTitle('');
@@ -15,6 +16,7 @@ export default function home(main, params, { setTitle }) {
       <input type="search" name="q" placeholder="${t('home.search')}" aria-label="${t('home.search')}" autofocus>
       <select name="type" aria-label="${t('tune.type')}"><option value="">${t('home.allTypes')}</option>${typeOptions('')}</select>
     </form>
+    ${st.tunes ? html`<div id="listen" class="listen"></div>` : ''}
     <div id="results"></div>
     <div id="recent">
       ${st.tunes
@@ -46,4 +48,7 @@ export default function home(main, params, { setTitle }) {
   };
   form.addEventListener('input', update);
   form.addEventListener('submit', (e) => e.preventDefault());
+  // « Écouter » : Cadence's recognition, on the tunes of this database only (listen.js).
+  const listen = $('#listen');
+  if (listen) return mountListen(listen, { title: t('home.listen') });
 }

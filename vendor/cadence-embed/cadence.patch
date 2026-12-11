@@ -1,0 +1,573 @@
+diff --git a/src/session/recognition/externalIndex.ts b/src/session/recognition/externalIndex.ts
+index 31159de..a465738 100644
+--- a/src/session/recognition/externalIndex.ts
++++ b/src/session/recognition/externalIndex.ts
+@@ -39,6 +39,12 @@ export interface ExternalIndexDescriptor {
+   /** A file of the tunes' names apart from the index (indexFile.ts's
+    *  aliasesFileData). Absent: the index's own `aliases`. */
+   aliasesUrl?: string;
++  /** The index itself, handed over rather than downloaded — the widget's
++   *  `index=parent` (thesessionEmbed/parentIndex.ts): the embedding page sends
++   *  its index, made from its own database, so it is never out of date. `url`
++   *  is then unused; nothing is downloaded, and nothing kept but the contours
++   *  (indexStore.ts's inlineIndex). */
++  data?: unknown;
+ }
+ 
+ /** FolkFriend's build of TheSession's tunes. */
+diff --git a/src/session/recognition/indexStore.ts b/src/session/recognition/indexStore.ts
+index ab2572e..5c08967 100644
+--- a/src/session/recognition/indexStore.ts
++++ b/src/session/recognition/indexStore.ts
+@@ -1,5 +1,6 @@
+ import { kvDelete, kvGet, kvSet } from '../db';
+-import { cardVersionHashOf, isCardId } from './cardIndex';
++import { abcVersionHash, cardVersionHashOf, isCardId } from './cardIndex';
++import { builderAbc } from './abcContour';
+ import { indexOfId, indexedId, localIdOf } from './indexedId';
+ import { carriedSettingOf, externalIndexOf, indexStorageKey, type ExternalIndexDescriptor } from './externalIndex';
+ import { aliasesFileData, indexFileData, withAliases, type IndexFileSetting } from './indexFile';
+@@ -165,8 +166,11 @@ async function readIndex(d: ExternalIndexDescriptor, guard: ReturnType<typeof st
+   if (contours && Object.values(indexData.settings).some(s => !s.contour && s.abc)) {
+     makeContours(d, indexData.settings, await contours(), onProgress);
+   }
++  return withAbcApart(indexData);
++}
+ 
+-  // Strip ABC out of the payload destined for WASM; keep a JS-side map.
++/** Strip ABC out of the payload destined for WASM; keep a JS-side map. */
++function withAbcApart(indexData: TuneIndexData['indexData']): TuneIndexData {
+   const abcStrings: Record<string, string> = {};
+   for (const settingId in indexData.settings) {
+     abcStrings[settingId] = indexData.settings[settingId]!.abc;
+@@ -175,6 +179,38 @@ async function readIndex(d: ExternalIndexDescriptor, guard: ReturnType<typeof st
+   return { indexData, abcStrings };
+ }
+ 
++/** Where the contours of an index handed over (descriptor `data`) are kept,
++ *  by the hash of what abc2midi is given — so that a recognition only converts
++ *  the settings added or edited since the last one, as the cards' do. */
++const inlineContoursKey = (d: ExternalIndexDescriptor) => `inlineContours:${d.id}`;
++
++/** An index handed over by the page (descriptor `data`): read as a downloaded
++ *  one is, never kept itself — the page sends it afresh — only its contours. */
++async function inlineIndex(d: ExternalIndexDescriptor, onProgress?: (p: IndexProgress) => void, contours?: ContourMaker): Promise<TuneIndexData> {
++  onProgress?.({ phase: 'processing', index: d.name });
++  const indexData: TuneIndexData['indexData'] | null = indexFileData(d.data);
++  if (!indexData) throw new Error(`Not a tune index (${d.id}): no settings`);
++  const cached = (await kvGet<Record<string, string>>(inlineContoursKey(d)).catch(() => undefined)) ?? {};
++  const kept: Record<string, string> = {};
++  const todo: Record<string, IndexSetting> = {};
++  const keyOf = new Map<IndexSetting, string>();
++  for (const [id, s] of Object.entries(indexData.settings)) {
++    if (s.contour || !s.abc) continue;
++    const key = abcVersionHash(builderAbc(s));
++    keyOf.set(s, key);
++    if (key in cached) { s.contour = cached[key]!; kept[key] = s.contour; } else todo[id] = s;
++  }
++  const missing = Object.keys(todo).length > 0;
++  if (missing && contours) {
++    makeContours(d, todo, await contours(), onProgress);
++    for (const s of Object.values(todo)) kept[keyOf.get(s)!] = s.contour;
++  }
++  if (missing || Object.keys(kept).length !== Object.keys(cached).length) {
++    await kvSet(inlineContoursKey(d), kept).catch(() => { /* a cache: converted again next time */ });
++  }
++  return withAbcApart(indexData);
++}
++
+ /** The contours a file left out (indexFile.ts), made from the ABC once, when
+  *  the index is downloaded, and kept with it. One left empty when abc2midi
+  *  makes nothing of its ABC: the engine then never matches it. */
+@@ -202,6 +238,7 @@ const today = () => Math.floor(Date.now() / 86_400_000);
+  * the contours a file leaves out (the worker's).
+  */
+ export async function loadExternalIndex(d: ExternalIndexDescriptor, onProgress?: (p: IndexProgress) => void, contours?: ContourMaker): Promise<TuneIndexData> {
++  if (d.data !== undefined) return inlineIndex(d, onProgress, contours);
+   onProgress?.({ phase: 'loading', index: d.name });
+   const cached = await kvGet<TuneIndexData>(indexStorageKey(d));
+ 
+diff --git a/src/thesessionEmbed/FinderWidget.tsx b/src/thesessionEmbed/FinderWidget.tsx
+index 579a05b..409343e 100644
+--- a/src/thesessionEmbed/FinderWidget.tsx
++++ b/src/thesessionEmbed/FinderWidget.tsx
+@@ -6,7 +6,8 @@ import { TUNESET_NAME_SEPARATOR } from '../services/stateNormalise';
+ import { certaintyOf, certaintyPercent, levelOf, variantCertainty } from '../session/recognition/certainty';
+ import { withChains } from '../session/ui/timelineModel';
+ import { viterbiPickOf, type Detection, type DetectionAlternate } from '../session/model';
+-import { theSessionNumberOf } from '../session/recognition/indexedId';
++import { localIdOf, theSessionNumberOf } from '../session/recognition/indexedId';
++import type { ExternalIndexDescriptor } from '../session/recognition/externalIndex';
+ import { TuneFinder, canOfferCapture, type FinderStatus, type Run, type SourceKind } from './tuneFinder';
+ import { RunStore } from './runStore';
+ import { Menu, type MenuEntry } from './Menu';
+@@ -56,6 +57,13 @@ export interface WidgetOptions {
+   /** `tools=on`: an analysis's gear and export menus, and a clip per line and
+    *  per set. Off by default: overkill for The Session (Jeremy, 2026-10-25). */
+   tools: boolean;
++  /** `index=parent`: the index the page sent last (parentIndex.ts), whose
++   *  pages the tunes link to. Absent: TheSession's. */
++  index?: () => ExternalIndexDescriptor | null;
++  /** `index=parent`: told how many analyses the list holds, when it changes. */
++  onRuns?: (count: number) => void;
++  /** `index=parent`: the line shown at rest, sent by the page; none: nothing. */
++  hint?: () => string | null;
+ }
+ 
+ const CADENCE_URL = 'https://batpapa.github.io/Cadence/';
+@@ -74,9 +82,15 @@ const app = (lang: Lang, key: string) => tIn(lang, key);
+ const mb = (bytes: number) => (bytes / 1e6).toFixed(1);
+ 
+ /** The setting that matched, not just the tune: the index is per setting.
+- *  The widget searches TheSession's index alone, so every id is one of its
+- *  ("thesession:55", indexedId.ts). */
+-function tuneUrl(d: { tuneId: string; settingId: string }): string {
++ *  TheSession's ids ("thesession:55", indexedId.ts) unless the page sent its
++ *  own index (`index=parent`): its `settingUrl`, else its `tuneUrl`. */
++function tuneUrl(d: { tuneId: string; settingId: string }, opts: WidgetOptions): string {
++  const own = opts.index?.();
++  if (own) {
++    const tune = encodeURIComponent(localIdOf(d.tuneId));
++    if (own.settingUrl) return own.settingUrl.replace('{tune}', tune).replace('{setting}', encodeURIComponent(localIdOf(d.settingId)));
++    return own.tuneUrl ? own.tuneUrl.replace('{tune}', tune) : '#';
++  }
+   return `https://thesession.org/tunes/${theSessionNumberOf(d.tuneId)}#setting${theSessionNumberOf(d.settingId)}`;
+ }
+ 
+@@ -105,7 +119,7 @@ function TuneLink({ d, opts, className }: { d: TuneRef; opts: WidgetOptions; cla
+   return (
+     <a
+       class={className}
+-      href={tuneUrl(d)}
++      href={tuneUrl(d, opts)}
+       target={opts.sameTab ? '_top' : '_blank'}
+       rel={opts.sameTab ? undefined : 'noopener'}
+     >{nameOf(d)}</a>
+@@ -244,7 +258,7 @@ function Alternatives({ d, opts, onPick }: { d: Detection; opts: WidgetOptions;
+               </button>
+               <a
+                 class="open"
+-                href={tuneUrl(opt)}
++                href={tuneUrl(opt, opts)}
+                 target={opts.sameTab ? '_top' : '_blank'}
+                 rel={opts.sameTab ? undefined : 'noopener'}
+                 title={tr(lang, 'onTheSession')}
+@@ -411,6 +425,9 @@ export function FinderWidget({ opts: given }: { opts: WidgetOptions }) {
+   const opts: WidgetOptions = busy && given.sameTab ? { ...given, sameTab: false } : given;
+ 
+   const runs = finder.runs();
++  // `index=parent`: the page sizes the frame — the strip alone until there is
++  // an analysis to show under it.
++  useEffect(() => { given.onRuns?.(runs.length); }, [runs.length]);
+   const latestIndex = finder.latestIndex;
+   const last = latestIndex === null ? undefined : runs[latestIndex];
+   const activeRun = busy ? last : undefined;
+@@ -600,6 +617,9 @@ export function FinderWidget({ opts: given }: { opts: WidgetOptions }) {
+       />
+     );
+   }
++  // `index=parent`: at rest, the page's own words (parentIndex.ts), as text.
++  const hint = line === null ? given.hint?.() : null;
++  if (hint) line = status_(hint);
+ 
+   const canDrop = tabs.includes('file');
+ 
+diff --git a/src/thesessionEmbed/embed.css b/src/thesessionEmbed/embed.css
+index 554f5e7..dc6cc0c 100644
+--- a/src/thesessionEmbed/embed.css
++++ b/src/thesessionEmbed/embed.css
+@@ -879,3 +879,120 @@ button.link:hover {
+   .pick { padding-block: 0.75em; }
+   .option .open { padding: 0.75em 0.6em; }
+ }
++
++/* ── index=parent: the embedding page's look ──────────────────────────────────
++   The page sends its theme (parentIndex.ts: colours, font, corner radius) as
++   --host-* on the root; The Session's palette and face give way to them.
++   Transparent until they come, so the frame shows the page, not The Session's
++   pale yellow. Same structure, same sizes: only the colours and the face. */
++html.host {
++  --ink: var(--host-text, CanvasText);
++  --page: var(--host-bg, transparent);
++  --link-base: var(--host-accent, LinkText);
++  --heading: var(--host-muted, GrayText);
++  --keyline: color-mix(in srgb, var(--ink) 6%, transparent);
++  --keyline-strong: var(--host-border, color-mix(in srgb, var(--ink) 12%, transparent));
++  --formfield-border: var(--host-border, GrayText);
++  --formfield-border-over: var(--host-dim, GrayText);
++  --formfield-background: var(--host-elevated, Canvas);
++  --highlight: var(--host-highlight, color-mix(in srgb, var(--link-base) 20%, transparent));
++  --gold: var(--link-base);
++  --sure: var(--host-success, hsl(125 50% 27%));
++  --unsure: var(--host-warn, hsl(38 100% 29%));
++  --wght: 400;
++}
++html.host body { font-family: var(--host-font, system-ui, sans-serif); }
++html.host a { text-decoration-color: color-mix(in srgb, var(--link-base) 25%, transparent); }
++html.host a:hover,
++html.host a:active,
++html.host .source:hover,
++html.host button.link:hover { color: var(--host-accent-hover, var(--link-base)); }
++html.host .headline .tune {
++  color: var(--link-base);
++  text-decoration-color: color-mix(in srgb, var(--link-base) 15%, transparent);
++}
++html.host button.link { text-decoration-color: color-mix(in srgb, var(--link-base) 40%, transparent); }
++html.host .button {
++  background-image: none;
++  text-shadow: none;
++  box-shadow: none;
++  border-radius: var(--host-radius, 0.3em);
++  color: var(--host-accent-text, #fff);
++  background-color: var(--link-base);
++  border-color: var(--link-base);
++}
++html.host .button:hover,
++html.host .button:focus,
++html.host .button:active {
++  box-shadow: none;
++  background-color: var(--host-accent-hover, var(--link-base));
++  border-color: var(--host-accent-hover, var(--link-base));
++}
++html.host .bill-item input { accent-color: var(--link-base); }
++html.host .pick .recommended { color: var(--ink); }
++html.host .detection.open { background-color: var(--highlight); }
++
++/* index=parent, the layout too: the embedding page's own controls rather than
++   The Session's — pill tabs, a round button in plain case, the text at the
++   page's sizes (cadence-databases' mock-up, 2026-12-11). Only sizes and
++   shapes: the structure and the touch targets above are kept. */
++html.host body { box-sizing: border-box; padding: 0.5rem 0.6rem; }
++html.host .top { align-items: center; gap: 0.4rem; padding-inline: 0; font-size: 0.82rem; }
++html.host .sources { gap: 0.4rem; }
++html.host .source {
++  padding: 0.1rem 0.65rem;
++  border: 1px solid var(--host-border, currentColor);
++  border-radius: 999px;
++  color: var(--heading);
++  font-size: 0.82rem;
++  font-variant: normal;
++  text-transform: none;
++  letter-spacing: 0;
++}
++html.host .source:hover { color: var(--heading); border-color: var(--host-dim, currentColor); }
++html.host .source[aria-selected="true"] {
++  background-color: var(--link-base);
++  border-color: var(--link-base);
++  color: var(--host-accent-text, #fff);
++}
++html.host .credit { font-size: 0.72rem; color: var(--host-dim, inherit); opacity: 1; }
++/* The Cadence mark in the page's accent, as the app shows it in its own. */
++html.host .credit svg { color: var(--link-base); }
++html.host .strip { gap: 0.75rem; padding: 0.4rem 0 0.1rem; }
++html.host .meter { border-radius: 999px; }
++html.host .button {
++  min-inline-size: 7.5em;
++  min-block-size: 42px;
++  padding: 0.55em 1.2em;
++  border-radius: 999px;
++  font-size: 0.93rem;
++  font-weight: 600;
++  text-transform: none;
++  text-indent: 0;
++  letter-spacing: 0;
++}
++html.host .headline { font-size: 1rem; line-height: 1.3; }
++html.host .headline .tune { font-weight: 600; text-decoration: none; }
++html.host .headline .status,
++html.host .sub { color: var(--host-dim, inherit); font-size: 0.82rem; }
++html.host .feed { padding-inline: 0; border-block-start: 1px solid var(--keyline-strong); }
++html.host .run h2 { font-size: 0.85rem; color: var(--host-dim, inherit); }
++html.host .manifest-item-title { font-size: 0.95rem; font-weight: 400; }
++html.host .what .when { color: var(--host-dim, inherit); opacity: 1; }
++
++/* index=parent: no small capitals nor spaced capitals — the page writes a
++   tune's type as it is, in its muted small text (cadence-databases' `.meta`),
++   and its titles in plain case. */
++html.host .detail {
++  font-variant: normal;
++  text-transform: none;
++  margin-inline-start: 0.5em;
++  color: var(--host-dim, inherit);
++  font-size: 0.88em;
++  font-weight: 400;
++}
++html.host .fold { text-transform: none; letter-spacing: 0; }
++html.host .fold .started,
++html.host .fold .count { letter-spacing: 0; }
++html.host .set-label,
++html.host .pick .recommended { font-variant: normal; text-transform: none; }
+diff --git a/src/thesessionEmbed/main.tsx b/src/thesessionEmbed/main.tsx
+index 8d71b45..c0817e5 100644
+--- a/src/thesessionEmbed/main.tsx
++++ b/src/thesessionEmbed/main.tsx
+@@ -4,6 +4,8 @@ import { render } from 'preact';
+ import type { Lang } from '../services/i18nService';
+ import type { SourceKind } from './tuneFinder';
+ import { FinderWidget } from './FinderWidget';
++import { setRecognitionSources } from '../session/recognitionClient';
++import { listenToParent } from './parentIndex';
+ import './embed.css';
+ 
+ // ── thesession-embed: Cadence's tune recognition as a widget for The Session ──
+@@ -28,6 +30,9 @@ import './embed.css';
+ //   tools=on         — each analysis's gear (sets, timings) and export menus,
+ //                      and a clip per tune and per set. Off by default: Jeremy
+ //                      finds them overkill for The Session (2026-10-25).
++//   index=parent     — not TheSession's index: the one the embedding page
++//                      sends, from the same site only (parentIndex.ts). The
++//                      widget shows once the first one has come.
+ //
+ // Nothing here reads or writes the app's data: no user, no AppState, no
+ // Drive. The only storage touched is the shared tune-index cache
+@@ -37,6 +42,9 @@ import './embed.css';
+ // third-party frame.
+ 
+ const params = new URLSearchParams(location.search);
++/** `index=parent`: the page's index, and its look (parentIndex.ts, embed.css's html.host). */
++const hosted = params.get('index') === 'parent';
++if (hosted) document.documentElement.classList.add('host');
+ const theme = params.get('theme');
+ if (theme !== 'auto') document.documentElement.classList.add(theme === 'dark' ? 'dark' : 'light');
+ const lang: Lang = params.get('lang') === 'fr' ? 'fr' : 'en';
+@@ -58,10 +66,22 @@ function matchTheSessionType(): void {
+   const w = window.outerWidth || document.documentElement.clientWidth;
+   document.documentElement.style.fontSize = `clamp(100%, calc(50% + ${(w * 0.00675).toFixed(2)}px), 150%)`;
+ }
+-matchTheSessionType();
+-addEventListener('resize', matchTheSessionType);
++// Hosted, the page's own size instead: the browser's, as the page's text.
++if (!hosted) {
++  matchTheSessionType();
++  addEventListener('resize', matchTheSessionType);
++}
++
++const opts = { lang, sameTab: params.get('links') === 'same', sources, sets, tools: params.get('tools') === 'on' };
+ 
+-render(
+-  <FinderWidget opts={{ lang, sameTab: params.get('links') === 'same', sources, sets, tools: params.get('tools') === 'on' }} />,
+-  document.getElementById('finder')!,
+-);
++if (hosted) {
++  const parent = listenToParent();
++  // Read at each analysis's start: the index the page sent last.
++  setRecognitionSources(() => ({ cards: false, indexes: [parent.current()!], sourceOrder: [], gatherCards: async () => [] }));
++  void parent.descriptor().then(() => render(
++    <FinderWidget opts={{ ...opts, index: () => parent.current(), hint: () => parent.hint(), onRuns: count => parent.runs(count) }} />,
++    document.getElementById('finder')!,
++  ));
++} else {
++  render(<FinderWidget opts={opts} />, document.getElementById('finder')!);
++}
+diff --git a/src/thesessionEmbed/parentIndex.test.ts b/src/thesessionEmbed/parentIndex.test.ts
+new file mode 100644
+index 0000000..ed95913
+--- /dev/null
++++ b/src/thesessionEmbed/parentIndex.test.ts
+@@ -0,0 +1,94 @@
++// @vitest-environment jsdom
++import 'fake-indexeddb/auto';
++import { afterEach, describe, expect, it, vi } from 'vitest';
++import { applyHostTheme, descriptorOfSent, hintOfSent } from './parentIndex';
++import { loadExternalIndex } from '../session/recognition/indexStore';
++import { kvGet } from '../session/db';
++
++// ── index=parent: an index handed over by the embedding page ──────────────────
++
++const SENT = {
++  id: 'cadence-databases',
++  name: 'cadence-databases',
++  tuneUrl: 'https://example.org/tunes/{tune}',
++  settingUrl: 'https://example.org/tunes/{tune}#setting{setting}',
++  settings: {
++    '3': { tune_id: '2', meter: '3/4', unit: '1/8', mode: 'Gmajor', dance: 'Bourrée 3 temps', abc: '|:GAB c2d:|' },
++  },
++  aliases: { '2': ['Filles de Montpellier, Les'] },
++};
++
++afterEach(() => vi.unstubAllGlobals());
++
++describe('descriptorOfSent', () => {
++  it('makes a descriptor carrying the index itself', () => {
++    const d = descriptorOfSent(SENT)!;
++    expect(d.id).toBe('cadence-databases');
++    expect(d.settingUrl).toBe(SENT.settingUrl);
++    expect(d.data).toBe(SENT);
++  });
++
++  it('refuses what is not an index, or a reserved id', () => {
++    vi.spyOn(console, 'warn').mockImplementation(() => {});
++    expect(descriptorOfSent(null)).toBeNull();
++    expect(descriptorOfSent({ ...SENT, settings: {} })).toBeNull();
++    expect(descriptorOfSent({ ...SENT, id: 'thesession' })).toBeNull();
++    expect(descriptorOfSent({ ...SENT, id: 'a:b' })).toBeNull();
++  });
++
++  it('drops links that are not http(s)', () => {
++    const d = descriptorOfSent({ ...SENT, tuneUrl: 'javascript:alert(1)', settingUrl: undefined })!;
++    expect(d.tuneUrl).toBeUndefined();
++  });
++});
++
++describe('loadExternalIndex with an index handed over', () => {
++  it('downloads nothing and keeps the contours by their ABC', async () => {
++    const fetchSpy = vi.fn();
++    vi.stubGlobal('fetch', fetchSpy);
++    const d = descriptorOfSent(structuredClone(SENT))!;
++    let made = 0;
++    const contours = async () => () => { made++; return 'xyz'; };
++
++    const first = await loadExternalIndex(d, undefined, contours);
++    expect(fetchSpy).not.toHaveBeenCalled();
++    expect(first.indexData.settings['3']!.contour).toBe('xyz');
++    expect(first.indexData.settings['3']!.abc).toBe('');
++    expect(first.abcStrings['3']).toBe('|:GAB c2d:|');
++    expect(first.indexData.aliases['2']).toEqual(['Filles de Montpellier, Les']);
++    expect(made).toBe(1);
++    expect(await kvGet('externalIndex:cadence-databases')).toBeUndefined();
++
++    // Sent again unchanged: nothing converted again.
++    await loadExternalIndex(descriptorOfSent(structuredClone(SENT))!, undefined, contours);
++    expect(made).toBe(1);
++
++    // A setting added: only it is converted.
++    const more = structuredClone(SENT) as typeof SENT & { settings: Record<string, unknown> };
++    more.settings['4'] = { tune_id: '2', meter: '3/4', unit: '1/8', mode: 'Gmajor', dance: 'Bourrée 3 temps', abc: '|:dcB A2G:|' };
++    const second = await loadExternalIndex(descriptorOfSent(more)!, undefined, contours);
++    expect(made).toBe(2);
++    expect(Object.keys(second.indexData.settings).sort()).toEqual(['3', '4']);
++  });
++});
++
++describe('applyHostTheme', () => {
++  it('sets the known colours and the face, and nothing else', () => {
++    const root = document.createElement('div');
++    applyHostTheme(root, { accent: '#8a3b12', font: 'system-ui, sans-serif', scheme: 'dark', other: 'red', bg: 'url(https://x/y.png)', text: 3 });
++    expect(root.style.getPropertyValue('--host-accent')).toBe('#8a3b12');
++    expect(root.style.getPropertyValue('--host-font')).toBe('system-ui, sans-serif');
++    expect(root.style.getPropertyValue('--host-bg')).toBe('');
++    expect(root.style.getPropertyValue('--host-text')).toBe('');
++    expect(root.classList.contains('dark')).toBe(true);
++  });
++});
++
++describe('hintOfSent', () => {
++  it('keeps a short text, and nothing else', () => {
++    expect(hintOfSent('  Micro ou fichier  ')).toBe('Micro ou fichier');
++    expect(hintOfSent('')).toBeNull();
++    expect(hintOfSent(3)).toBeNull();
++    expect(hintOfSent('x'.repeat(201))).toBeNull();
++  });
++});
+diff --git a/src/thesessionEmbed/parentIndex.ts b/src/thesessionEmbed/parentIndex.ts
+new file mode 100644
+index 0000000..3a7f0fc
+--- /dev/null
++++ b/src/thesessionEmbed/parentIndex.ts
+@@ -0,0 +1,106 @@
++import { BUILT_IN_INDEXES, type ExternalIndexDescriptor } from '../session/recognition/externalIndex';
++import { indexFileHeader } from '../session/recognition/indexFile';
++
++// ── index=parent: the index the embedding page hands over ────────────────────
++// With `index=parent`, the widget searches no index of its own: the page that
++// embeds it sends one, in the recognition index format
++// (docs/recognition-index-format.md), made from its own data — so it is never
++// behind, and no file has to be published for it. Made for cadence-databases,
++// which serves the widget from its own site (vendor/cadence-embed/).
++//
++//   widget → page   { type: 'cadence-embed-ready' }       once loaded
++//   page → widget   { type: 'cadence-index', index: {…},   at once, and again
++//                     hint?: '…' }                          whenever it changes;
++//                                                           `hint`: the line at rest
++//   page → widget   { type: 'cadence-theme', theme: {…} }  its look (HOST_THEME_KEYS),
++//                                                           before the index
++//   widget → page   { type: 'cadence-embed-runs', count }  the analyses listed,
++//                                                           for the page to size
++//                                                           the frame
++//
++// Same origin only, both ways: the widget and the page must be served from the
++// same site. The last index received is the one the next analysis searches
++// (each analysis starts its own worker, tuneFinder.ts); one already going
++// keeps the one it started with.
++
++export interface ParentIndex {
++  /** The descriptor of the last index received; waits for the first. */
++  descriptor(): Promise<ExternalIndexDescriptor>;
++  /** The last one received, null before any. */
++  current(): ExternalIndexDescriptor | null;
++  /** The line the page wants shown at rest, null for none. */
++  hint(): string | null;
++  /** Tells the page how many analyses the widget lists. */
++  runs(count: number): void;
++}
++
++/** The descriptor of an index sent by the page, null when it is not one. */
++export function descriptorOfSent(index: unknown): ExternalIndexDescriptor | null {
++  // Not one of the built-in indexes' ids (TheSession's): its ids would read as theirs.
++  const header = indexFileHeader(index, BUILT_IN_INDEXES.map(d => d.id));
++  if (typeof header === 'string') {
++    console.warn(`[index=parent] index refused: ${header}`);
++    return null;
++  }
++  // Its names are its own (`aliases`): nothing is fetched for it.
++  const { aliasesUrl: _ignored, ...rest } = header;
++  return { ...rest, url: '', data: index };
++}
++
++/** What the page's theme may set, and the CSS property each one goes to
++ *  (embed.css's html.host). */
++export const HOST_THEME_KEYS: Readonly<Record<string, string>> = {
++  bg: '--host-bg', surface: '--host-surface', elevated: '--host-elevated', border: '--host-border',
++  text: '--host-text', muted: '--host-muted', dim: '--host-dim',
++  accent: '--host-accent', accentHover: '--host-accent-hover', accentText: '--host-accent-text',
++  highlight: '--host-highlight', success: '--host-success', warn: '--host-warn',
++  font: '--host-font', radius: '--host-radius',
++};
++
++/** The page's theme onto `root`: known keys only, strings only, the rest ignored. */
++export function applyHostTheme(root: HTMLElement, theme: unknown): void {
++  if (typeof theme !== 'object' || theme === null) return;
++  for (const [key, value] of Object.entries(theme as Record<string, unknown>)) {
++    const prop = HOST_THEME_KEYS[key];
++    if (prop && typeof value === 'string' && value.length < 300 && !/url\s*\(/i.test(value)) root.style.setProperty(prop, value);
++  }
++  const scheme = (theme as { scheme?: unknown }).scheme;
++  if (scheme === 'dark' || scheme === 'light') {
++    root.classList.toggle('dark', scheme === 'dark');
++    root.classList.toggle('light', scheme === 'light');
++  }
++}
++
++/** The page's line at rest: a short plain text, null for anything else. */
++export function hintOfSent(hint: unknown): string | null {
++  return typeof hint === 'string' && hint.trim() && hint.length <= 200 ? hint.trim() : null;
++}
++
++/** Listens to the page, and tells it the widget is ready for its index. */
++export function listenToParent(win: Window = window): ParentIndex {
++  let latest: ExternalIndexDescriptor | null = null;
++  let hint: string | null = null;
++  let resolveFirst: (d: ExternalIndexDescriptor) => void = () => {};
++  const first = new Promise<ExternalIndexDescriptor>(resolve => { resolveFirst = resolve; });
++
++  win.addEventListener('message', (e: MessageEvent) => {
++    if (e.source !== win.parent || e.origin !== win.location.origin) return;
++    const msg = e.data as { type?: unknown; index?: unknown; theme?: unknown; hint?: unknown } | null;
++    if (msg?.type === 'cadence-theme') { applyHostTheme(win.document.documentElement, msg.theme); return; }
++    if (!msg || msg.type !== 'cadence-index') return;
++    const d = descriptorOfSent(msg.index);
++    if (!d) return;
++    hint = hintOfSent(msg.hint);
++    latest = d;
++    resolveFirst(d);
++  });
++  const tell = (msg: object) => { if (win.parent !== win) win.parent.postMessage(msg, win.location.origin); };
++  tell({ type: 'cadence-embed-ready' });
++
++  return {
++    descriptor: () => (latest ? Promise.resolve(latest) : first),
++    current: () => latest,
++    hint: () => hint,
++    runs: count => tell({ type: 'cadence-embed-runs', count }),
++  };
++}

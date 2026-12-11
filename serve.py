@@ -48,6 +48,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         ".webmanifest": "application/manifest+json",
         ".svg": "image/svg+xml",
         ".abc": "text/plain; charset=utf-8",
+        # Cadence's recognition widget (vendor/cadence-embed/): WebAssembly is streamed only with this type.
+        ".wasm": "application/wasm",
     }
 
     def __init__(self, *args, **kwargs):

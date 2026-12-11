@@ -1,0 +1,2 @@
+# Cadence's built widget and the patch it is built with: kept byte for byte.
+vendor/cadence-embed/** -text

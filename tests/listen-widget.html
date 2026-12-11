@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<!-- cadence-databases — AGPL-3.0-or-later — the « Écouter » widget alone, with a fixed index
+     (open via serve.py: /cadence-databases/tests/listen-widget.html?theme=cadence-dark).
+     For looking at it in each theme without depending on this browser's database. -->
+<html lang="fr" data-theme="default">
+<head>
+  <meta charset="utf-8">
+  <base href="/cadence-databases/">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>cadence-databases — widget Écouter</title>
+  <link rel="stylesheet" href="css/themes.css">
+  <link rel="stylesheet" href="css/base.css">
+  <script>
+    document.documentElement.dataset.theme = new URLSearchParams(location.search).get('theme') || 'default';
+  </script>
+</head>
+<body>
+  <main class="wrap">
+    <p class="muted">Base de données personnelle de tunes en ABC</p>
+    <form class="search-bar" onsubmit="return false">
+      <input type="search" placeholder="Rechercher un titre…" aria-label="Rechercher">
+      <select id="theme" aria-label="Thème">
+        <option value="default">Défaut</option>
+        <option value="cadence-light">Cadence clair</option>
+        <option value="cadence-dark">Cadence sombre</option>
+        <option value="cadence-green">Cadence vert</option>
+      </select>
+    </form>
+    <div id="listen" class="listen"></div>
+    <p class="dim">3 tunes · 3 settings</p>
+    <h2>Derniers ajouts</h2>
+    <ul class="tune-list">
+      <li><a href="tunes/1">Filles de Montpellier, Les</a><span class="meta">Bourrée 3 temps</span></li>
+      <li><a href="tunes/2">Drowsy Maggie</a><span class="meta">Reel</span></li>
+    </ul>
+  </main>
+  <script type="module">
+    import { mountListen } from './js/listen.js';
+    const site = new URL('./', document.baseURI).href;
+    const index = {
+      id: 'cadence-databases', name: 'cadence-databases',
+      tuneUrl: `${site}tunes/{tune}`, settingUrl: `${site}tunes/{tune}#setting{setting}`,
+      settings: {
+        1: { tune_id: '1', meter: '3/4', unit: '1/8', mode: 'Gmajor', dance: 'Bourrée 3 temps', abc: '|:GAB c2d|e2d cBA|GAB c2d|e2d B2G:|' },
+        2: { tune_id: '2', meter: '4/4', unit: '1/8', mode: 'Edorian', dance: 'Reel', abc: '|:E2BE dEBE|E2BE AFDF|E2BE dEBE|BABc dAFD:|' },
+      },
+      aliases: { 1: ['Filles de Montpellier, Les'], 2: ['Drowsy Maggie'] },
+    };
+    const sel = document.getElementById('theme');
+    sel.value = document.documentElement.dataset.theme;
+    let unmount = mountListen(document.getElementById('listen'), { title: 'Écouter', index });
+    sel.onchange = () => {
+      document.documentElement.dataset.theme = sel.value;
+      unmount();
+      unmount = mountListen(document.getElementById('listen'), { title: 'Écouter', index });
+    };
+  </script>
+</body>
+</html>

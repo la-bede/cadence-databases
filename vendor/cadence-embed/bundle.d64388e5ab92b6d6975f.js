@@ -1,0 +1,1 @@
+"use strict";(self.webpackChunkcadence=self.webpackChunkcadence||[]).push([[6959],{6959:function(e,n,c){c.d(n,{deviceFreeBytes:function(){return a}});var t=c(6546),u=c(7575);const r=(0,t.F3)("DiskSpace");async function a(){if(!(0,u.n)("DiskSpace"))return null;try{const{free:e}=await r.get();return"number"==typeof e&&e>=0?e:null}catch{return null}}}}]);

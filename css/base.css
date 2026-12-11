@@ -102,6 +102,12 @@ label.inline { display: inline-flex; align-items: center; gap: 6px; font-weight:
 .tune-list li .aka { color: var(--dim); font-size: 0.85rem; width: 100%; }
 .search-bar { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 14px; }
 .search-bar input[type="search"] { flex: 1 1 240px; }
+/* « Écouter » (js/listen.js): Cadence's widget, in this theme's colours and font (sent by listen.js),
+   its text at the browser's size. The strip alone at rest (6rem: tabs, a 42px button and the widget's padding),
+   the list of analyses under it once there is one. */
+.listen { margin: -4px 0 14px; }
+.listen-frame { display: block; width: 100%; height: 6rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); color-scheme: normal; transition: height 0.2s ease; }
+.listen-frame.has-runs { height: 20rem; max-height: 70vh; }
 .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--border); border-radius: var(--radius); }
 table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
 th, td { text-align: left; padding: 7px 9px; border-bottom: 1px solid var(--border); vertical-align: top; }

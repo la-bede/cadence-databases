@@ -21,6 +21,8 @@ const fr = {
   'home.empty': 'Votre base est vide. Commencez par ajouter un tune ou importer un recueil ABC.',
   'home.stats': '{tunes} {tunes|tune|tunes} · {settings} {settings|setting|settings} · {recordings} {recordings|recording|recordings}',
   'home.results': '{n} {n|résultat|résultats}',
+  'home.listen': 'Reconnaître un air de la base (Cadence)',
+  'home.listenHint': 'Micro ou fichier : reconnaît les airs de votre base.',
   'tunes.title': 'Tunes',
   'tunes.none': 'Aucun tune ne correspond.',
 
@@ -341,6 +343,8 @@ const en = {
   'home.empty': 'Your database is empty. Start by adding a tune or importing an ABC tunebook.',
   'home.stats': '{tunes} {tunes|tune|tunes} · {settings} {settings|setting|settings} · {recordings} {recordings|recording|recordings}',
   'home.results': '{n} {n|result|results}',
+  'home.listen': 'Identify a tune from the database (Cadence)',
+  'home.listenHint': 'Microphone or file: identifies the tunes in your database.',
   'tunes.title': 'Tunes',
   'tunes.none': 'No matching tune.',
 

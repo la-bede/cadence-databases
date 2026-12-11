@@ -15,6 +15,9 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   const url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== self.location.origin || !url.pathname.startsWith(BASE) || url.pathname.includes('__proxy')) return;
+  // Cadence's recognition widget: its page is a navigation of its own (an iframe), which must not be
+  // cached as the app's index.html; its files (several MB) are left to the browser's own cache.
+  if (url.pathname.startsWith(BASE + 'vendor/cadence-embed/')) return;
   e.respondWith(
     fetch(req)
       .then((res) => {
