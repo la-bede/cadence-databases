@@ -5,7 +5,7 @@ import * as model from './model.js';
 import { t, tErr, getLang, setLang, LANGS } from './i18n.js';
 import { html, $, toast, shortDate, copyText } from './util.js';
 import { BASE_PATH, url } from './paths.js';
-import { chosenBase, chooseBase, loadPublished, hasUnpublished, publishedIndexUrl } from './public-data.js';
+import { chosenBase, chooseBase, loadPublished, hasUnpublished, publish, publishedIndexUrl } from './public-data.js';
 
 export { url };
 
@@ -189,14 +189,39 @@ export async function renderBanner() {
       <button type="button" class="linkbtn" data-copy-index title="${publishedIndexUrl()}">${t('base.copyIndex')}</button>
       <button type="button" class="linkbtn" data-base="local">${t('base.toLocal')}</button>`.toString();
   } else if (model.S.meta?.github_token && await hasUnpublished()) {
-    el.innerHTML = html`<span>${t('base.unpublished')}</span> <a href="modifications">${t('chg.see')}</a> <a href="export#publish">${t('pub.button')}</a>`.toString();
+    el.innerHTML = html`<span>${t('base.unpublished')}</span> <a href="modifications">${t('chg.see')}</a> <button type="button" class="linkbtn" data-publish>${t('pub.button')}</button>`.toString();
   } else {
     el.hidden = true;
     return;
   }
   el.hidden = false;
+  el.querySelector('[data-publish]')?.addEventListener('click', (e) => publishFrom(e.target, el.querySelector('span')));
   el.querySelector('[data-base]')?.addEventListener('click', (e) => switchBase(e.target.dataset.base));
   el.querySelector('[data-copy-index]')?.addEventListener('click', async () => { if (await copyText(publishedIndexUrl())) toast(t('exp.linkCopied')); });
+}
+
+/**
+ * « Publier »: publishes Ma base once confirmed, whatever the page. The progress, then the error if any,
+ * are written in `status`; the page is shown again afterwards.
+ */
+export async function publishFrom(button, status) {
+  if (!confirm(t('pub.confirm'))) return;
+  button.disabled = true;
+  status.classList.remove('error');
+  status.textContent = t('pub.running');
+  try {
+    let r = await publish();
+    if (r.conflict) {
+      if (!confirm(t('pub.conflict', { date: r.publishedAt ? shortDate(r.publishedAt, getLang()) : '—' }))) { render(); return; }
+      r = await publish({ force: true });
+    }
+    await render();
+    toast(r.unchanged ? t('pub.unchanged') : t('pub.done'));
+  } catch (err) {
+    status.textContent = tErr(err);
+    status.classList.add('error');
+    button.disabled = false;
+  }
 }
 
 /** In Base La Bède, in place of a page that changes the base. */
@@ -232,7 +257,7 @@ function onClick(e) {
     if (u.hash !== location.hash) {
       history.pushState(null, '', u.pathname + u.search + u.hash);
       scrollToHash();
-    }
+    } else if (u.hash) scrollToHash(); // already in the address, but the page may have been scrolled since
     return;
   }
   history.pushState(null, '', u.pathname + u.search + u.hash);

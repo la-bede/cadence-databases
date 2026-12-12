@@ -6,7 +6,7 @@ import { html, $, shortDate, toast } from '../util.js';
 import { publicBackup, publishedNow, hasUnpublished, contentHash } from '../public-data.js';
 import { diffBases } from '../changes.js';
 import { planUndo } from '../undo.js';
-import { renderBanner } from '../app.js';
+import { renderBanner, publishFrom } from '../app.js';
 
 // ---------------------------------------------------------------- « Vérifié », kept in this browser
 // { key of the change: its content }: a change made again after being checked has to be checked again.
@@ -74,7 +74,7 @@ export default async function changesPage(main, params, { setTitle }) {
       <p class="muted">${base ? t('chg.since', { date: shortDate(base.exported, getLang()) }) : t('chg.first')}${base && entries.length ? ' ' + t('chg.intro') : ''}</p>
       ${note ? html`<p class="notice">${note}</p>` : ''}
       ${entries.length
-        ? html`<div class="actions"><a class="btn primary" href="export#publish">${t('chg.toPublish')}</a><span class="muted" id="chg-progress" role="status"></span></div>`
+        ? html`<div class="actions">${token ? html`<button type="button" class="btn primary" id="chg-publish">${t('pub.button')}</button>` : ''}<span class="muted" id="chg-progress" role="status"></span></div><p id="chg-status" role="status"></p>`
         : html`<p>${t('pub.unchanged')}</p>`}
       ${sections.map(([title, list]) => html`<h2>${t(title)} <span class="dim">${list.length}</span></h2>${list.map((e) => entry(e, !!base))}`)}`.toString();
     progress();
@@ -108,6 +108,7 @@ export default async function changesPage(main, params, { setTitle }) {
     const b = ev.target.closest('button');
     if (!b) return;
     try {
+      if (b.id === 'chg-publish') { await publishFrom(b, $('#chg-status', out)); return; }
       if (b.id === 'chg-redo') {
         const { ops } = undone.pop();
         await apply(ops);

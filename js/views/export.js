@@ -2,8 +2,9 @@
 import * as model from '../model.js';
 import { t, tErr, getLang } from '../i18n.js';
 import { html, $, $$, download, toast, shortDate, copyText } from '../util.js';
-import { REPO, publish, loadPublished, markPublished, hasUnpublished, publishedIndexUrl } from '../public-data.js';
+import { REPO, loadPublished, markPublished, hasUnpublished, publishedIndexUrl } from '../public-data.js';
 import { downloadBackup } from '../components.js';
+import { publishFrom } from '../app.js';
 import { exportFiles, exportZip, cadenceIndex } from '../export.js';
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -94,25 +95,7 @@ export default function exportView(main, params, ctx) {
     $('#pub-status').innerHTML = html`${lines.join(' · ')}${lines.length > 1 ? html` <a href="modifications">${t('chg.see')}</a>` : ''}`.toString();
   };
   if (maintainer) void status();
-  $('#pub-go')?.addEventListener('click', async (e) => {
-    const btn = e.currentTarget;
-    btn.disabled = true;
-    $('#pub-status').textContent = t('pub.running');
-    try {
-      let r = await publish();
-      if (r.conflict) {
-        if (!confirm(t('pub.conflict', { date: r.publishedAt ? shortDate(r.publishedAt, getLang()) : '—' }))) { await status(); return; }
-        r = await publish({ force: true });
-      }
-      toast(r.unchanged ? t('pub.unchanged') : t('pub.done'));
-      await status();
-      ctx.render();
-    } catch (err) {
-      $('#pub-status').textContent = tErr(err);
-    } finally {
-      btn.disabled = false;
-    }
-  });
+  $('#pub-go')?.addEventListener('click', (e) => publishFrom(e.currentTarget, $('#pub-status')));
   $('#pub-load')?.addEventListener('click', async () => {
     if (!confirm(t('pub.loadConfirm'))) return;
     try {
