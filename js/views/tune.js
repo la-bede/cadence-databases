@@ -1,12 +1,14 @@
 // cadence-databases — AGPL-3.0-or-later — tune page (/tunes/:id)
 import * as model from '../model.js';
 import { t, tErr, getLang } from '../i18n.js';
-import { html, $, $$, shortDate, download, copyText, toast, slugFile } from '../util.js';
+import { html, raw, $, $$, shortDate, download, copyText, toast, slugFile } from '../util.js';
 import { buildAbc, modeLabel } from '../abc.js';
 import { renderScore, createPlayer } from '../player.js';
 import { typeOptions, tunePicker, textToHtml } from '../components.js';
 import { setNoIndex, setCanonical } from '../app.js';
 import notFound from './not-found.js';
+
+const PENCIL = raw('<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M11.6 1.2l3.2 3.2-9 9L1.6 14.4l1-4.2z"/></svg>');
 
 export default function tunePage(main, params, ctx) {
   const { setTitle, navigate, render } = ctx;
@@ -34,10 +36,17 @@ export default function tunePage(main, params, ctx) {
 
   const refresh = async () => {
     const y = window.scrollY;
-    const open = $('details.manage', main)?.open;
+    const open = $('#manage', main)?.hidden === false;
     await render();
-    if (open && $('details.manage', main)) $('details.manage', main).open = true;
+    if (open) toggleManage(true);
     window.scrollTo(0, y);
+  };
+
+  const toggleManage = (open) => {
+    const panel = $('#manage');
+    if (!panel) return;
+    panel.hidden = !open;
+    $('#manage-toggle').setAttribute('aria-expanded', String(open));
   };
 
   main.innerHTML = html`
@@ -49,31 +58,51 @@ export default function tunePage(main, params, ctx) {
         <a class="rec-link" href="tunes/${tune.tune_id}/recordings">${t('tune.recordingsCount', { n: recCount })}</a>
         <span class="dim">#${tune.tune_id}</span>
       </div>
-      <a class="add-setting no-print edit-only" href="tunes/${tune.tune_id}/settings/new">+ ${t('tune.addSetting')}</a>
+      <button type="button" class="btn small no-print edit-only" id="manage-toggle" aria-expanded="false" aria-controls="manage">${PENCIL}<span class="label">${t('tune.actions')}</span></button>
     </div>
     ${tune.aliases.length ? html`<p class="aka-line">${t('tune.akaShort')} : ${tune.aliases.map((a) => a.alias).join(' · ')}</p>` : ''}
+
+    <div id="manage" class="manage no-print edit-only" hidden>
+      <form id="tune-form">
+        <div class="manage-grid">
+          <label>${t('form.title')}<input type="text" name="name" value="${tune.name}" required></label>
+          <label>${t('form.type')}<select name="type">${typeOptions(tune.type)}</select></label>
+          <label>${t('tune.composer')}<input type="text" name="composer" value="${composer?.name || ''}" list="composer-list" autocomplete="off"></label>
+          <label>${t('tune.addAlias')}<input type="text" name="alias"></label>
+        </div>
+        <datalist id="composer-list">${model.composersAlpha().map((c) => html`<option value="${c.name}">`)}</datalist>
+        <div class="actions">
+          <button class="btn primary" type="submit">${t('common.save')}</button>
+          <a class="dim" href="preferences#types">${t('prefs.typeAdd')}</a>
+        </div>
+      </form>
+      ${tune.aliases.length
+        ? html`<div class="aliases">${t('tune.aka')} :
+          <ul>${tune.aliases.map((a) => html`<li><span>${a.alias}</span>
+            <button type="button" class="linkbtn muted" data-promote="${a.alias}">${t('tune.makeMain')}</button>
+            <button type="button" class="linkbtn muted" data-unalias="${a.alias}">${t('tune.removeAlias')}</button></li>`)}</ul></div>`
+        : ''}
+      <div class="manage-end">
+        <details>
+          <summary>${t('tune.merge')}</summary>
+          <p class="help">${t('tune.mergeHelp')}</p>
+          <div class="inline-form" id="merge-row"></div>
+        </details>
+        <button type="button" class="linkbtn danger" id="del-tune">${t('tune.deleteTune')}</button>
+      </div>
+    </div>
 
     ${settings.map((s) => {
       const x = xOf.get(s.setting_id);
       const sc = comments.filter((c) => c.setting_id === s.setting_id);
       return html`<section class="setting" id="setting${s.setting_id}" data-sid="${s.setting_id}">
-        <div class="setting-head">
-          <h3><a href="tunes/${tune.tune_id}#setting${s.setting_id}">${t('tune.setting')} #${x}${x > 1 ? ` — ${tune.name}` : ''}</a></h3>
-          <span class="dim">${modeLabel(s.mode, lang) || s.key} · ${s.meter}</span>
-          <span class="dim" title="${s.username ? t('tune.added', { date: shortDate(s.date, lang), user: s.username }) : t('tune.addedNoUser', { date: shortDate(s.date, lang) })}">${shortDate(s.date, lang)}${s.username ? ` · ${s.username}` : ''}${s.updated ? ' · ' + t('tune.updated', { date: shortDate(s.updated, lang) }) : ''}</span>
-          ${sc.length ? html`<span class="dim"><a href="tunes/${tune.tune_id}#comment${sc[0].comment_id}">${t('tune.commentsOn', { n: sc.length })}</a></span>` : ''}
-          <span class="setting-actions no-print">
-            <button type="button" class="linkbtn muted" data-print>${t('tune.print')}</button>
-            <a class="linkbtn muted edit-only" href="tunes/${tune.tune_id}/settings/${s.setting_id}/edit">${t('tune.edit')}</a>
-            <button type="button" class="linkbtn muted danger edit-only" data-delsetting title="${t('tune.deleteSetting')}">${t('common.delete')}</button>
-          </span>
-        </div>
+        <h3 class="sr-only">${t('tune.setting')} #${x}</h3>
         <div class="tabs no-print">
           <span role="tablist">
             <button type="button" role="tab" aria-selected="true" data-tab="sheet">${t('tune.sheet')}</button>
             <button type="button" role="tab" aria-selected="false" data-tab="abc">${t('tune.abc')}</button>
           </span>
-          <div class="player"></div>
+          <a class="setting-no" href="tunes/${tune.tune_id}#setting${s.setting_id}" title="${t('tune.setting')} #${x}">${x}</a>
         </div>
         <div class="tab-panel sheet-panel" role="tabpanel">
           <div class="score"></div>
@@ -81,54 +110,28 @@ export default function tunePage(main, params, ctx) {
         <div class="tab-panel abc-panel" role="tabpanel" hidden>
           <pre class="abc-text">${abcOf(s)}</pre>
           <div class="actions">
-            <button type="button" class="btn small" data-download>${t('tune.download')}</button>
+            <a class="btn small edit-only" href="tunes/${tune.tune_id}/settings/${s.setting_id}/edit">${PENCIL}${t('tune.edit')}</a>
             <button type="button" class="btn small" data-copy>${t('tune.copy')}</button>
+            <button type="button" class="btn small" data-download>${t('tune.download')}</button>
+            <button type="button" class="linkbtn danger edit-only" data-delsetting title="${t('tune.deleteSetting')}">${t('common.delete')}</button>
           </div>
         </div>
+        <div class="sheet-bar no-print">
+          <div class="player"></div>
+          <button type="button" class="btn quiet" data-print>${t('tune.print')}</button>
+        </div>
+        <p class="setting-foot">${modeLabel(s.mode, lang) || s.key} · ${s.meter} · ${model.authorOf(s) ? t('tune.added', { date: shortDate(s.date, lang), user: model.authorOf(s) }) : t('tune.addedNoUser', { date: shortDate(s.date, lang) })}${s.updated ? ' · ' + t('tune.updated', { date: shortDate(s.updated, lang) }) : ''}${sc.length ? html` · <a class="no-print" href="tunes/${tune.tune_id}#comment${sc[0].comment_id}">${t('tune.commentsOn', { n: sc.length })}</a>` : ''}</p>
       </section>`;
     })}
 
-    <details class="manage no-print edit-only">
-      <summary>${t('tune.actions')}</summary>
-      <div class="aliases">
-        ${tune.aliases.length
-          ? html`${t('tune.aka')} :
-            <ul>${tune.aliases.map((a) => html`<li><span>${a.alias}</span>
-              <button class="linkbtn muted" data-promote="${a.alias}">${t('tune.makeMain')}</button>
-              <button class="linkbtn muted" data-unalias="${a.alias}">${t('tune.removeAlias')}</button></li>`)}</ul>`
-          : ''}
-        <form class="inline-form" id="alias-form">
-          <input type="text" name="alias" placeholder="${t('tune.addAlias')}" aria-label="${t('tune.addAlias')}">
-          <button class="btn small" type="submit">${t('tune.addAlias')}</button>
-        </form>
-      </div>
-      <form class="inline-form" id="rename-form">
-        <input type="text" name="name" value="${tune.name}" aria-label="${t('tune.rename')}">
-        <button class="btn small" type="submit">${t('tune.rename')}</button>
-      </form>
-      <form class="inline-form" id="type-form">
-        <select name="type" aria-label="${t('tune.changeType')}">${typeOptions(tune.type)}</select>
-        <button class="btn small" type="submit">${t('tune.changeType')}</button>
-        <a class="dim" href="preferences#types">${t('prefs.typeAdd')}</a>
-      </form>
-      <form class="inline-form" id="composer-form">
-        <input type="text" name="composer" value="${composer?.name || ''}" list="composer-list" placeholder="${t('tune.composer')}" aria-label="${t('tune.composer')}" autocomplete="off">
-        <datalist id="composer-list">${model.composersAlpha().map((c) => html`<option value="${c.name}">`)}</datalist>
-        <button class="btn small" type="submit">${t('tune.setComposer')}</button>
-      </form>
-      <h3>${t('tune.merge')}</h3>
-      <p class="help">${t('tune.mergeHelp')}</p>
-      <div class="inline-form" id="merge-row"></div>
-      <hr>
-      <button type="button" class="btn danger" id="del-tune">${t('tune.deleteTune')}</button>
-    </details>
+    <a class="add-setting no-print edit-only" href="tunes/${tune.tune_id}/settings/new">+ ${t('tune.addSetting')}</a>
 
     <section class="comments no-print" id="comments">
       <h2>${t('comments.title')}</h2>
       ${comments.length ? '' : html`<p class="muted">${t('comments.none')}</p>`}
       ${comments.map((c) => html`<article class="comment" id="comment${c.comment_id}" data-cid="${c.comment_id}">
         <div class="c-meta">
-          <span>${c.username || '—'} · ${shortDate(c.date, lang)}${c.edited ? ' · ' + t('comments.edited', { date: shortDate(c.edited, lang) }) : ''}</span>
+          <span>${model.authorOf(c) || '—'} · ${shortDate(c.date, lang)}${c.edited ? ' · ' + t('comments.edited', { date: shortDate(c.edited, lang) }) : ''}</span>
           ${c.setting_id && xOf.has(c.setting_id) ? html`<a href="tunes/${tune.tune_id}#setting${c.setting_id}">${t('comments.toSetting', { n: xOf.get(c.setting_id) })}</a>` : ''}
           <button type="button" class="linkbtn muted edit-only" data-cedit>${t('comments.edit')}</button>
           <button type="button" class="linkbtn muted danger edit-only" data-cdel>${t('comments.delete')}</button>
@@ -150,15 +153,23 @@ export default function tunePage(main, params, ctx) {
 
   // ------------------------------------------------ settings: score, tabs, buttons
   const players = [];
+  // on a long tune the bar of the player stays at the bottom of the screen, over the music: it is then
+  // set apart from it. Stuck, it touches the bottom of the window, shortened here by one pixel.
+  const stuck = new IntersectionObserver((entries) => {
+    for (const e of entries) e.target.classList.toggle('stuck', e.intersectionRatio < 1 && e.boundingClientRect.bottom >= window.innerHeight - 1);
+  }, { rootMargin: '0px 0px -1px 0px', threshold: [0, 0.5, 0.9, 1] });
   for (const sec of $$('.setting', main)) {
     const s = model.getSetting(sec.dataset.sid);
     const abc = abcOf(s);
     const scoreEl = $('.score', sec);
     const visual = renderScore(scoreEl, abc);
     if (visual) players.push(createPlayer($('.player', sec), scoreEl, visual));
+    stuck.observe($('.sheet-bar', sec));
     for (const b of $$('[role=tab]', sec)) {
       b.addEventListener('click', () => {
-        $('.tabs', sec).dataset.view = b.dataset.tab;
+        // the music goes on in the ABC view, with its controls; at rest, they are with the sheet music only
+        sec.classList.toggle('abc-view', b.dataset.tab === 'abc');
+        $('.sheet-bar', sec).hidden = b.dataset.tab === 'abc' && !$('.player.playing', sec);
         for (const o of $$('[role=tab]', sec)) o.setAttribute('aria-selected', String(o === b));
         $('.sheet-panel', sec).hidden = b.dataset.tab !== 'sheet';
         $('.abc-panel', sec).hidden = b.dataset.tab !== 'abc';
@@ -182,28 +193,23 @@ export default function tunePage(main, params, ctx) {
   }
 
   // ------------------------------------------------ titles & type
-  $('#alias-form').addEventListener('submit', async (e) => {
+  $('#manage-toggle').addEventListener('click', () => toggleManage($('#manage').hidden));
+  $('#tune-form').addEventListener('submit', async (e) => {
     e.preventDefault();
-    if (await model.addAlias(tune.tune_id, e.target.alias.value)) refresh();
-    else e.target.alias.select();
+    const f = e.target;
+    const id = tune.tune_id;
+    try {
+      const alias = f.alias.value.trim();
+      if (alias && !(await model.addAlias(id, alias))) { f.alias.select(); return; } // already one of its titles
+      if (f.name.value.trim() !== tune.name) await model.renameTune(id, f.name.value);
+      if (f.type.value !== tune.type) await model.setTuneType(id, f.type.value);
+      if (f.composer.value.trim() !== (composer?.name || '')) await model.setTuneComposer(id, f.composer.value);
+      await render();
+      toast(t('tune.saved'));
+    } catch (err) { toast(tErr(err)); }
   });
   for (const b of $$('[data-promote]', main)) b.addEventListener('click', async () => { await model.promoteAlias(tune.tune_id, b.dataset.promote); refresh(); });
   for (const b of $$('[data-unalias]', main)) b.addEventListener('click', async () => { await model.removeAlias(tune.tune_id, b.dataset.unalias); refresh(); });
-  $('#rename-form').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    try { await model.renameTune(tune.tune_id, e.target.name.value); refresh(); } catch (err) { toast(tErr(err)); }
-  });
-  $('#type-form').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    await model.setTuneType(tune.tune_id, e.target.type.value);
-    refresh();
-  });
-
-  $('#composer-form').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    await model.setTuneComposer(tune.tune_id, e.target.composer.value);
-    refresh();
-  });
 
   // ------------------------------------------------ merge & delete
   const picker = tunePicker({
@@ -253,7 +259,7 @@ export default function tunePage(main, params, ctx) {
     });
   }
 
-  return () => players.forEach((p) => p.destroy());
+  return () => { stuck.disconnect(); players.forEach((p) => p.destroy()); };
 }
 
 function gone(main, tune, { setTitle, render }) {

@@ -9,6 +9,8 @@ import { alignCues, cueAt, noteRange } from '../js/timing.js';
 import { csvField, toCsv, toJson } from '../js/export.js';
 import * as model from '../js/model.js';
 import { publicBackup, publicFiles, contentHash, changeSummary } from '../js/public-data.js';
+import { diffBases, diffLines } from '../js/changes.js';
+import { planUndo } from '../js/undo.js';
 
 const results = [];
 function test(name, fn) {
@@ -346,6 +348,104 @@ atest('Base La Bède: the fingerprint ignores order and date', async () => {
   eq(await contentHash(a), await contentHash(b));
   b.tunes[0].name = 'Autre';
   if (await contentHash(a) === await contentHash(b)) throw new Error('a change must change the fingerprint');
+});
+
+test('diffLines', () => {
+  eq(diffLines('a\nb\nc', 'a\nx\nc\nd').map((l) => l.op + l.text), ['-b', '+x', '+d']);
+  eq(diffLines(undefined, 'a').map((l) => l.op + l.text), ['+a']);
+});
+
+test('diffBases', () => {
+  const names = (list) => list.map((e) => `${e.status} ${e.name}: ${e.items.map((i) => i.label.replace('chg.', '')).join(',')}`);
+  const none = diffBases(SAMPLE, Object.fromEntries(Object.entries(structuredClone(SAMPLE)).reverse()));
+  eq([none.tunes, none.recordings, none.others], [[], [], []], 'same base');
+  const b = structuredClone(SAMPLE);
+  b.tunes[0].name = 'Filles';
+  b.tunes[0].aliases.push({ alias: 'Montpellier', date: 'x' });
+  b.settings[0].body = '|:GAB c3:|';
+  b.comments[0].text = 'Très belle';
+  b.tunes[1].status = 'gone';
+  b.tunes.push({ ...SAMPLE.tunes[0], tune_id: 3, name: 'Nouvelle' });
+  b.settings.push({ ...SAMPLE.settings[0], setting_id: 4, tune_id: 3 });
+  b.recordings[0].tracks[0].tunes[0].tune_id = null;
+  b.composers.push({ composer_id: 1, name: 'X' });
+  b.meta.username = 'Autre';
+  const d = diffBases(SAMPLE, b);
+  eq(names(d.tunes), ['removed Drowsy Maggie: ', 'changed Filles: name,aliases,settingAbc,commentEdited', 'added Nouvelle: type,settingAdded']);
+  eq(d.tunes[1].items[2].lines, [{ op: '-', text: '|:GAB c2d:|' }, { op: '+', text: '|:GAB c3:|' }]);
+  eq(names(d.recordings), ['changed Album: tracks']);
+  eq(names(d.others), ['added X: ', 'changed : username']);
+  const m = structuredClone(SAMPLE);
+  Object.assign(m.tunes[1], { status: 'merged', merged_into: 1 });
+  m.settings[1].tune_id = 1;
+  eq(names(diffBases(SAMPLE, m).tunes), ['removed Drowsy Maggie: merged', 'changed Filles de Montpellier, Les: settingMoved']);
+});
+
+const KEY = { tunes: 'tune_id', settings: 'setting_id', comments: 'comment_id', artists: 'artist_id', composers: 'composer_id', recordings: 'record_id', types: 'name' };
+const toMaps = (b) => ({ meta: b.meta, ...Object.fromEntries(Object.keys(KEY).map((s) => [s, new Map(b[s].map((o) => [o[KEY[s]], o]))])) });
+const fromMaps = (m) => ({ meta: m.meta, ...Object.fromEntries(Object.keys(KEY).map((s) => [s, [...m[s].values()]])) });
+function write(m, ops) {
+  for (const op of ops) if (op.store === 'meta') m.meta = op.put; else if (op.put) m[op.store].set(op.put[KEY[op.store]], op.put); else m[op.store].delete(op.del);
+}
+const count = (d) => d.tunes.length + d.recordings.length + d.others.length;
+const sortKeys = (v) => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1))) : x));
+
+test('planUndo: every change can be undone, one by one, then brought back', () => {
+  const b = structuredClone(SAMPLE);
+  b.tunes[0].name = 'Filles'; b.tunes[0].composer_id = 1; b.tunes[0].type = 'Neuf';
+  b.composers.push({ composer_id: 1, name: 'X' });
+  b.types.push({ name: 'Neuf', meter: '2/4', unit: '1/8' });
+  b.settings[0].body = '|:GAB c3:|';
+  b.settings.push({ ...SAMPLE.settings[0], setting_id: 4 });
+  b.comments = [{ ...SAMPLE.comments[0], comment_id: 2, setting_id: 4, text: 'Neuf' }];
+  b.tunes[1].status = 'deleted';
+  b.tunes.push({ ...SAMPLE.tunes[0], tune_id: 3, name: 'Nouvelle' });
+  b.settings.push({ ...SAMPLE.settings[0], setting_id: 5, tune_id: 3 });
+  b.recordings[0].tracks[0].tunes[0].tune_id = 3;
+  b.recordings[0].title = 'Autre';
+  b.meta.username = 'Autre'; b.meta.default_tempo = 90;
+  const m = toMaps(b);
+  const start = sortKeys(fromMaps(m));
+  const back = [];
+  for (let left = 99, guard = 0; left; guard++) {
+    if (guard > 60) throw new Error('never ends: ' + JSON.stringify(diffBases(SAMPLE, fromMaps(m))));
+    const d = diffBases(SAMPLE, fromMaps(m));
+    left = count(d);
+    const undos = [...d.tunes, ...d.recordings, ...d.others].flatMap((e) => (e.undo ? [e.undo] : e.items.map((i) => i.undo)));
+    for (const u of undos) {
+      let plan;
+      try { plan = planUndo(m, SAMPLE, [u]); } catch (e) { if (!/^chg\.err/.test(e.message)) throw e; continue; }
+      write(m, plan.ops);
+      back.push(plan.inverse);
+      break;
+    }
+  }
+  eq(sortKeys(fromMaps(m).tunes), sortKeys(SAMPLE.tunes));
+  eq(sortKeys(fromMaps(m).recordings), sortKeys(SAMPLE.recordings));
+  while (back.length) write(m, back.pop());
+  const order = (s) => { const o = JSON.parse(s); for (const k of Object.keys(KEY)) o[k].sort((x, y) => (x[KEY[k]] < y[KEY[k]] ? -1 : 1)); return sortKeys(o); };
+  eq(order(sortKeys(fromMaps(m))), order(start), 'all brought back');
+});
+
+test('planUndo: merge, and refusals', () => {
+  const b = structuredClone(SAMPLE);
+  Object.assign(b.tunes[1], { status: 'merged', merged_into: 1 });
+  b.tunes[0].aliases = [{ alias: 'Drowsy Maggie' }, { alias: 'Maggie' }, { alias: 'Gardé' }];
+  b.settings[1].tune_id = 1;
+  b.recordings[0].tracks[0].tunes[0].tune_id = 1;
+  const m = toMaps(b);
+  const merged = diffBases(SAMPLE, b).tunes.find((e) => e.undo?.unmerge);
+  write(m, planUndo(m, SAMPLE, [merged.undo]).ops);
+  const d = diffBases(SAMPLE, fromMaps(m));
+  eq([d.tunes.length, d.recordings.length, d.tunes[0].items[0].lines], [1, 0, [{ op: '+', text: 'Gardé' }]], 'only the title added by hand is left');
+  const fails = (undo) => { try { planUndo(toMaps(c), SAMPLE, [undo]); return ''; } catch (e) { return e.message; } };
+  const c = structuredClone(SAMPLE);
+  c.settings[0] = { ...c.settings[0], setting_id: 9 };
+  eq(fails({ remove: ['settings', 9] }), 'chg.errLastSetting');
+  c.composers.push({ composer_id: 1, name: 'X' }); c.tunes[0].composer_id = 1;
+  eq(fails({ remove: ['composers', 1] }), 'chg.errUsed');
+  c.tunes.push({ ...SAMPLE.tunes[0], tune_id: 3 }); c.settings[1].tune_id = 3;
+  eq(fails({ remove: ['tunes', 3] }), 'chg.errMergedIn');
 });
 
 test('changeSummary', () => {

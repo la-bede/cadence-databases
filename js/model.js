@@ -100,6 +100,8 @@ function nextId(counter) {
 }
 
 export const username = () => S.meta?.username || '';
+/** Who added a setting or a comment: those saved before a username was chosen are the owner's too. */
+export const authorOf = (o) => o.username || username();
 export const userUuid = () => S.meta?.user_uuid || '';
 
 export async function setUsername(name) {
@@ -756,6 +758,16 @@ export async function linkTrackTune(recordId, trackIdx, tuneIdx, tuneId) {
   await commit([{ store: 'recordings', put: r }, ...albumTitleOps([{ tunes: [tu] }])]);
 }
 
+/** Writes prepared elsewhere (undo.js), saved first, then shown. */
+export async function applyOps(ops) {
+  await commit(ops);
+  for (const op of ops) {
+    if (op.store === 'meta') S.meta = op.put;
+    else if (op.put) S[op.store].set(op.put[STORES[op.store]], op.put);
+    else S[op.store].delete(op.del);
+  }
+}
+
 // ---------------------------------------------------------------- backup / restore
 
 /** Base La Bède: a published backup object, in memory and read-only (nothing touches IndexedDB). */
@@ -767,6 +779,7 @@ export function initPublic(obj) {
     S[name] = new Map((obj[name] || []).map((o) => [o[STORES[name]], o]));
   }
   S.meta = { counters: {}, ...obj.meta, key: 'main' };
+  if (!S.meta.username) S.meta.username = 'La Bède'; // published before its owner chose a username
 }
 
 export function backupObject() {

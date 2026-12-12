@@ -23,7 +23,7 @@ La reconnaissance utilise le moteur de l'app [Cadence](https://batpapa.github.io
 
 ### Noter et jouer vos tunes
 
-- **Pages de tunes** : partition (lecture avec curseur et tempo modifiable, impression) et texte ABC (télécharger, copier). Plusieurs versions (settings) par tune, titres alternatifs (avec « définir comme titre principal »), type, compositeur, commentaires liés à une version.
+- **Pages de tunes** : partition (lecture avec curseur, tempo modifiable et répétition, impression) et texte ABC (télécharger, copier). Plusieurs versions (settings) par tune, titres alternatifs (avec « définir comme titre principal »), type, compositeur, commentaires liés à une version.
 - **Éditeur ABC** : coloration du texte, aperçu de la partition en direct, lecture avec curseur synchronisé sur la partition et dans le texte. Titre (T:) et type (R:) sont remplis automatiquement ; mesure (M:) et durée de note (L:) sont proposées selon le type (type « Autre » : saisie libre).
 - **Types** : une liste par défaut (Bourrée 3 temps en 3/4, Polka en 2/4…), noms jamais traduits. Vous pouvez en ajouter, depuis le formulaire ou les Préférences, avec leurs M: et L: par défaut.
 - **Synthèse** : tous les settings par ordre d'ajout, articles reportés en fin de titre (« Filles de Montpellier, Les »).
@@ -63,7 +63,9 @@ Sources d'import des tracklists :
 
 ### Publier la Base La Bède (mainteneur)
 
-Dans **Ma base**, avec un jeton GitHub enregistré dans les Préférences, **Exporter › Base La Bède › Publier** envoie la base dans le dépôt de données, en un seul commit : elle est en ligne une à deux minutes plus tard. Un bandeau signale les modifications non publiées. Sur un autre appareil, **Charger la Base La Bède** copie la base publiée dans Ma base pour la modifier. Seul un compte autorisé sur le dépôt de données peut publier.
+Ces commandes sont masquées aux autres visiteurs : elles apparaissent une fois un jeton GitHub enregistré. Sur un nouvel appareil, le champ du jeton s'affiche à l'adresse [`preferences#publication`](https://la-bede.github.io/cadence-databases/preferences#publication).
+
+Dans **Ma base**, **Exporter › Base La Bède › Publier** envoie la base dans le dépôt de données, en un seul commit : elle est en ligne une à deux minutes plus tard. Un bandeau signale les modifications non publiées, avec une page qui en donne le détail, pour les vérifier une par une et annuler celles qui ne doivent pas être publiées. Sur un autre appareil, **Charger la Base La Bède** copie la base publiée dans Ma base pour la modifier. Seul un compte autorisé sur le dépôt de données peut publier.
 
 ### Préférences
 

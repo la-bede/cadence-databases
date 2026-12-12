@@ -1,6 +1,7 @@
 // cadence-databases — AGPL-3.0-or-later — end-to-end scenario (see e2e.html: erases the DB of this origin)
 import * as model from '../js/model.js';
 import { clearAll } from '../js/db.js';
+import { publicBackup, markPublished, contentHash } from '../js/public-data.js';
 import { cadenceIndex, exportFiles, exportZip, backupFromZip } from '../js/export.js';
 
 const frame = document.getElementById('app');
@@ -58,7 +59,7 @@ async function run() {
   await until(() => $('#pv-score svg'), 4000, 'preview');
   check($('#pv-score svg'), 'live sheet-music preview');
   check($('.abc-editor pre .t-str') && $('.abc-editor pre .t-bar') && $('.abc-editor pre .t-deco'), 'editor colours: strings, bars, decorations');
-  check(await until(() => $('#pv-controls .abcjs-inline-audio')).catch(() => null), 'preview play controls');
+  check(await until(() => $('#pv-controls .play')).catch(() => null), 'preview play controls');
   $('#sf').requestSubmit();
   await until(() => /^tunes\/1#setting1$/.test(path()), 6000, 'redirect after create');
   check(true, 'created tune #1 → /tunes/1#setting1');
@@ -84,19 +85,21 @@ async function run() {
   // ABC tab, T:/R: sync on rename
   $('#setting1 .tabs button[data-tab=abc]').click();
   check(!$('#setting1 .abc-panel').hidden && $('#setting1 [data-download]') && $('#setting1 [data-copy]'), 'ABC tab with Download / Copy');
-  const rf = $('#rename-form');
+  $('#manage-toggle').click();
+  check(!$('#manage').hidden, 'tune form opened from the top of the page');
+  const rf = $('#tune-form');
   setVal(rf.name, 'Le rossignol');
   rf.requestSubmit();
   await until(() => $('h1').textContent === 'Le rossignol');
   check($$('.abc-text').every((p) => /\nT:Le rossignol\n/.test(p.textContent)), 'rename updates T: on every setting');
-  const tf = $('#type-form');
+  const tf = $('#tune-form');
   setVal(tf.type, 'Mazurka', 'change');
   tf.requestSubmit();
   await until(() => /R:Mazurka/.test($('.abc-text').textContent));
   check($$('.abc-text').every((p) => /\nR:Mazurka\n/.test(p.textContent)), 'type change updates R: on every setting');
 
   // aliases
-  const af = $('#alias-form');
+  const af = $('#tune-form');
   setVal(af.alias, 'Lo rossinhòl');
   af.requestSubmit();
   await until(() => $('[data-promote]'));
@@ -105,8 +108,8 @@ async function run() {
   check($('.aliases li') && /Le rossignol/.test($('.aliases li').textContent), 'alias promoted to main title, old title kept as alias');
 
   // composer
-  setVal($('#composer-form').composer, 'Jean Test');
-  $('#composer-form').requestSubmit();
+  setVal($('#tune-form').composer, 'Jean Test');
+  $('#tune-form').requestSubmit();
   await until(() => $('.tune-meta a[href="tunes/composers/1"]'));
   check(true, 'composer set on the tune page');
 
@@ -133,7 +136,7 @@ async function run() {
   check(true, 'tune #2 created (setting_id 3 is global)');
 
   // ---------------------------------------------------------------- merge 2 → 1
-  $('details.manage').open = true;
+  $('#manage-toggle').click();
   const mi = $('#merge-row input');
   setVal(mi, '1');
   mi.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
@@ -229,7 +232,10 @@ async function run() {
   await until(() => $('.big-status'));
 
   // ---------------------------------------------------------------- types & tempo
+  await open('export');
+  check(!$('#publish') && $('#backup'), 'publishing hidden without a GitHub token');
   await open('preferences');
+  check(!$('#p-github'), 'GitHub token field hidden');
   $('#types-body tr[data-name="Jota"] [data-del]').click();
   await until(() => !$('#types-body tr[data-name="Jota"]'));
   setVal($('#p-tempo'), '90');
@@ -282,6 +288,33 @@ async function run() {
   check(after['json/aliases.json'] === JSON.parse(before)['json/aliases.json'], 'zip export → re-import: identical aliases.json');
   check(after['json/recordings.json'] === JSON.parse(before)['json/recordings.json'], 'zip export → re-import: identical recordings.json');
   check(model.S.meta.counters.tune === 7, 'counters restored (deleted ids never reused)');
+
+  // ---------------------------------------------------------------- unpublished changes: check, undo, bring back
+  const pub = structuredClone(publicBackup());
+  localStorage.setItem('cdb.dataUrl', `data:application/json,${encodeURIComponent(JSON.stringify(pub))}#`); // stands for the published base
+  try {
+    await markPublished(pub);
+    await model.renameTune(1, 'Titre changé');
+    await model.addComment(1, null, 'À annuler');
+    await open('modifications');
+    await until(() => $('.chg'));
+    check($$('.chg').length === 1 && $$('.chg li').length === 2, 'unpublished changes: one tune, two changes');
+    $('.chg [data-reviewed]').click();
+    check($('.chg.reviewed') && /^1 sur 1/.test($('#chg-progress').textContent), 'change marked as checked');
+    await open('modifications');
+    await until(() => $('.chg.reviewed'));
+    check(true, 'still checked after a reload');
+    $('.chg li [data-undo]').click();
+    await until(() => $$('.chg li').length === 1);
+    check(/Lo rossinhòl/.test($('.chg h3').textContent) && !$('.chg.reviewed'), 'title undone alone; what is left has to be checked again');
+    $('#chg-redo').click();
+    await until(() => /Titre changé/.test($('.chg h3').textContent));
+    check($$('.chg li').length === 2, 'undone change brought back');
+    $('.chg-head [data-undo]').click();
+    await until(() => !$('.chg'));
+    await model.init();
+    check(await contentHash() === await contentHash(pub), 'everything undone: same content as the published base');
+  } finally { localStorage.removeItem('cdb.dataUrl'); }
 }
 
 run()

@@ -8,6 +8,7 @@
 // Published files: cadence-databases.json (complete, read by the site), cadence-index.json
 // (recognition index for Cadence), json/ csv/ extra/ (TheSession-data format, for reuse).
 import * as model from './model.js';
+import { canon } from './changes.js';
 import { exportFiles, cadenceIndex } from './export.js';
 import { stamp } from './util.js';
 
@@ -119,7 +120,7 @@ ${active} tunes · ${settings} settings · ${b.recordings.length} recordings —
 ## Fichiers / Files
 
 - \`${DATA_FILE}\` : la base complète (format de sauvegarde de cadence-databases), lue par le site / the complete base, read by the site.
-- \`cadence-index.json\` : index de reconnaissance pour l'app [Cadence](https://batpapa.github.io/Cadence/) (Analyseur › Index de reconnaissance › Ajouter cette adresse : \`https://la-bede.github.io/cadence-databases-data/cadence-index.json\`) / recognition index for the Cadence app.
+- \`cadence-index.json\` : index de reconnaissance pour l'app [Cadence](https://batpapa.github.io/Cadence/) (Analyseur › roue dentée, « Réglages de l’analyseur » › Index de reconnaissance › Ajouter cette adresse : \`https://la-bede.github.io/cadence-databases-data/cadence-index.json\`) / recognition index for the Cadence app.
 - \`json/\`, \`csv/\` : format [TheSession-data](https://github.com/adactio/TheSession-data) (\`tunes\`, \`aliases\`, \`recordings\`) ; \`extra/\` : commentaires, artistes, compositeurs, albums, types, tunes supprimés ou fusionnés / comments, artists, composers, albums, types, deleted or merged tunes.
 
 Les numéros de tunes et de settings ne changent jamais / tune and setting ids never change.
@@ -147,11 +148,11 @@ export function publicFiles(b = publicBackup()) {
 /** A fingerprint of what would be published (its date left out): tells whether anything is unpublished. */
 export async function contentHash(b = publicBackup()) {
   const { exported, ...rest } = b;
+  // nor the next numbers to give: they move when a tune is added then taken back
+  if (rest.meta) { const { counters, ...meta } = rest.meta; rest.meta = meta; }
   // the same content in another order is the same base: records by id, fields by name
   const byKey = (key) => (x, y) => (x[key] < y[key] ? -1 : x[key] > y[key] ? 1 : 0);
-  const sorted = (o) => Object.fromEntries(Object.keys(o).sort().map((k) => [k, o[k]]));
-  const norm = sorted(Object.fromEntries(Object.entries(rest).map(([k, v]) => [k,
-    Array.isArray(v) && STORE_KEYS[k] ? [...v].sort(byKey(STORE_KEYS[k])) : v && typeof v === 'object' && !Array.isArray(v) ? sorted(v) : v])));
+  const norm = canon(Object.fromEntries(Object.entries(rest).map(([k, v]) => [k, Array.isArray(v) && STORE_KEYS[k] ? [...v].sort(byKey(STORE_KEYS[k])) : v])));
   const bytes = new TextEncoder().encode(JSON.stringify(norm));
   const digest = await crypto.subtle.digest('SHA-256', bytes);
   return [...new Uint8Array(digest)].map((x) => x.toString(16).padStart(2, '0')).join('');
@@ -196,6 +197,24 @@ async function gh(token, path, { method = 'GET', body, raw = false } = {}) {
     throw e;
   }
   return raw ? res.text() : res.json();
+}
+
+/**
+ * The published base as it is right now: { base, live }. Read from the repository with the token of
+ * the maintainer (live), since the site serves a publication one or two minutes late; else from the site.
+ * base is null when nothing has been published yet.
+ */
+export async function publishedNow() {
+  const token = model.S.meta?.github_token;
+  if (token) {
+    try {
+      return { base: checked(JSON.parse(await gh(token, `/contents/${DATA_FILE}?ref=${BRANCH}`, { raw: true }))), live: true };
+    } catch (e) {
+      if (e.status === 404) return { base: null, live: true };
+      // offline, expired token…: the copy served by the site
+    }
+  }
+  return { base: await loadPublished(), live: false };
 }
 
 const KINDS = [['tunes', 'tune_id', 'tunes'], ['settings', 'setting_id', 'settings'], ['recordings', 'record_id', 'recordings'], ['comments', 'comment_id', 'commentaires']];

@@ -11,6 +11,8 @@ import { REPO } from '../public-data.js';
 export default function preferences(main, params, ctx) {
   ctx.setTitle(t('prefs.title'));
   const m = model.S.meta;
+  // only the maintainer of Base La Bède needs this token: on a new device, open preferences#publication
+  const maintainer = !!m.github_token || location.hash === '#publication';
   main.innerHTML = html`
     <h1>${t('prefs.title')}</h1>
     <form id="pf">
@@ -36,9 +38,9 @@ export default function preferences(main, params, ctx) {
       <label for="p-spotify">${t('prefs.spotifyClient')}</label>
       <input type="text" id="p-spotify" name="spotify" value="${m.spotify_client_id || ''}" autocomplete="off" style="width:100%">
       <p class="help">${t('prefs.spotifyHelp', { uri: spotifyRedirectUri() })}</p>
-      <label for="p-github">${t('prefs.githubToken')}</label>
+      ${maintainer ? html`<div id="publication"><label for="p-github">${t('prefs.githubToken')}</label>
       <input type="password" id="p-github" name="github" value="${m.github_token || ''}" autocomplete="off" style="width:100%">
-      <p class="help">${t('prefs.githubHelp', { repo: REPO })}</p>
+      <p class="help">${t('prefs.githubHelp', { repo: REPO })}</p></div>` : ''}
       <div class="actions"><button class="btn primary" type="submit">${t('prefs.save')}</button></div>
     </form>
 
@@ -85,7 +87,7 @@ export default function preferences(main, params, ctx) {
     await model.setUsername(f.username.value);
     await model.setMetaValue('discogs_token', f.discogs.value.trim());
     await model.setMetaValue('spotify_client_id', f.spotify.value.trim());
-    await model.setMetaValue('github_token', f.github.value.trim());
+    if (f.github) await model.setMetaValue('github_token', f.github.value.trim());
     await model.setMetaValue('default_tempo', Math.min(300, Math.max(40, Number(f.tempo.value) || model.DEFAULT_TEMPO)));
     setLang(f.lang.value);
     applyTheme(f.theme.value);

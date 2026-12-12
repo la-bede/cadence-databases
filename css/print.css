@@ -2,7 +2,7 @@
 @media print {
   :root { --score: #000 !important; }
   body { background: #fff !important; color: #000 !important; }
-  .site-header, .site-footer, .no-print, .tabs, .player, details.manage, .comments, .aliases form, .actions, .tune-meta a.rec-link { display: none !important; }
+  .site-header, .site-footer, .no-print, .tabs, .player, .comments, .aliases form, .actions, .tune-meta a.rec-link { display: none !important; }
   main { padding: 0 !important; max-width: none !important; }
   body.print-one .setting:not(.print-target) { display: none !important; }
   body.print-one .aka-line, body.print-one .tune-meta > :not(:first-child) { display: none !important; }

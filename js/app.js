@@ -31,6 +31,7 @@ const routes = [
   ['import', () => import('./views/import-abc.js')],
   ['import/albums', () => import('./views/import-albums.js')],
   ['export', () => import('./views/export.js')],
+  ['modifications', () => import('./views/changes.js')],
   ['preferences', () => import('./views/preferences.js')],
   ['confidentialite', () => import('./views/privacy.js')],
   ['spotify-callback', () => import('./views/spotify-callback.js')],
@@ -41,7 +42,7 @@ const routes = [
 });
 
 // Pages that change the base: Base La Bède (read-only) shows a notice instead.
-const EDIT_ROUTES = new Set(['tunes/new', 'tunes/:id/settings/new', 'tunes/:id/settings/:sid/edit', 'recordings/new', 'recordings/:rid/edit', 'import', 'import/albums', 'preferences']);
+const EDIT_ROUTES = new Set(['tunes/new', 'tunes/:id/settings/new', 'tunes/:id/settings/:sid/edit', 'recordings/new', 'recordings/:rid/edit', 'import', 'import/albums', 'modifications', 'preferences']);
 
 let cleanup = null;
 let renderSeq = 0;
@@ -106,7 +107,7 @@ function renderNav(path) {
     ['recordings', 'nav.recordings'],
     ['synthese', 'nav.summary'],
     ['import', 'nav.import'],
-    ['export', 'nav.export'],
+    ['export', model.readOnly() ? 'nav.data' : 'nav.export'],
     ['preferences', 'nav.prefs'],
   ].filter(([p]) => !model.readOnly() || !EDIT_ROUTES.has(p));
   const nav = $('#nav');
@@ -181,14 +182,14 @@ export async function render() {
 }
 
 /** The line under the header: which base is shown, and what is not published yet. */
-async function renderBanner() {
+export async function renderBanner() {
   const el = $('#base-banner');
   if (model.readOnly()) {
     el.innerHTML = html`<span>${t('base.labedeBanner', { date: publishedAt ? shortDate(publishedAt, getLang()) : '—' })}</span>
       <button type="button" class="linkbtn" data-copy-index title="${publishedIndexUrl()}">${t('base.copyIndex')}</button>
       <button type="button" class="linkbtn" data-base="local">${t('base.toLocal')}</button>`.toString();
   } else if (model.S.meta?.github_token && await hasUnpublished()) {
-    el.innerHTML = html`<span>${t('base.unpublished')}</span> <a href="export#publish">${t('pub.button')}</a>`.toString();
+    el.innerHTML = html`<span>${t('base.unpublished')}</span> <a href="modifications">${t('chg.see')}</a> <a href="export#publish">${t('pub.button')}</a>`.toString();
   } else {
     el.hidden = true;
     return;

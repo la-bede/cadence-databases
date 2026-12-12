@@ -149,6 +149,7 @@ def lan_ip():
 class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
     daemon_threads = True
     allow_reuse_address = True
+    request_queue_size = 128  # 5 by default: a browser opening more connections at once was refused some files
 
 
 if __name__ == "__main__":

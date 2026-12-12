@@ -8,7 +8,7 @@ const FR = html`
   <ul>
     <li>Votre base (tunes, settings, commentaires, recordings, types) est enregistrée dans le stockage local du navigateur (IndexedDB) de cet appareil.</li>
     <li>Un identifiant aléatoire (UUID) est généré à la première visite pour distinguer votre base. Il n’est jamais transmis.</li>
-    <li>Le pseudo que vous choisissez n’apparaît que dans vos propres exports (champ « username »).</li>
+    <li>Le pseudo que vous choisissez n’apparaît que sur vos pages et dans vos propres exports (champ « username »).</li>
     <li>La langue et le thème sont mémorisés dans le stockage local. Aucun cookie n’est utilisé.</li>
   </ul>
   <h2>Ce qui sort de votre appareil</h2>
@@ -29,7 +29,7 @@ const EN = html`
   <ul>
     <li>Your database (tunes, settings, comments, recordings, types) is saved in this device’s browser storage (IndexedDB).</li>
     <li>A random identifier (UUID) is generated on your first visit to tell your database apart. It is never sent anywhere.</li>
-    <li>The username you choose only appears in your own exports (“username” field).</li>
+    <li>The username you choose only appears on your own pages and in your own exports (“username” field).</li>
     <li>Language and theme are kept in local storage. No cookies are used.</li>
   </ul>
   <h2>What leaves your device</h2>

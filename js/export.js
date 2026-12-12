@@ -46,7 +46,7 @@ export function tuneRows() {
   const rows = [];
   for (const tu of model.activeTunes().sort((a, b) => a.tune_id - b.tune_id)) {
     for (const s of model.settingsOf(tu.tune_id).sort((a, b) => a.setting_id - b.setting_id)) {
-      rows.push({ tune_id: tu.tune_id, setting_id: s.setting_id, name: tu.name, type: tu.type, meter: s.meter, mode: s.mode, abc: exportBody(s), date: s.date, username: s.username, composer: model.getComposer(tu.composer_id)?.name || '' });
+      rows.push({ tune_id: tu.tune_id, setting_id: s.setting_id, name: tu.name, type: tu.type, meter: s.meter, mode: s.mode, abc: exportBody(s), date: s.date, username: model.authorOf(s), composer: model.getComposer(tu.composer_id)?.name || '' });
     }
   }
   return rows;
@@ -77,7 +77,7 @@ export function extraRows() {
   const active = new Set(model.activeTunes().map((x) => x.tune_id));
   return {
     comments: [...model.S.comments.values()].filter((c) => active.has(c.tune_id)).sort((a, b) => a.comment_id - b.comment_id)
-      .map((c) => ({ comment_id: c.comment_id, tune_id: c.tune_id, setting_id: c.setting_id ?? '', comment: c.text, date: c.date, edited: c.edited ?? '', username: c.username })),
+      .map((c) => ({ comment_id: c.comment_id, tune_id: c.tune_id, setting_id: c.setting_id ?? '', comment: c.text, date: c.date, edited: c.edited ?? '', username: model.authorOf(c) })),
     artists: [...model.S.artists.values()].sort((a, b) => a.artist_id - b.artist_id).map((a) => ({ artist_id: a.artist_id, name: a.name })),
     composers: [...model.S.composers.values()].sort((a, b) => a.composer_id - b.composer_id).map((c) => ({ composer_id: c.composer_id, name: c.name })),
     recordings_meta: [...model.S.recordings.values()].sort((a, b) => a.record_id - b.record_id)
