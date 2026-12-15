@@ -63,11 +63,13 @@ Sources d'import des tracklists :
 
 ### Publier la Base La Bède (mainteneur)
 
-Ces commandes sont masquées aux autres visiteurs : elles apparaissent une fois un jeton GitHub enregistré. Sur un nouvel appareil, le champ du jeton s'affiche à l'adresse [`preferences#publication`](https://la-bede.github.io/cadence-databases/preferences#publication).
+Ces commandes sont masquées aux autres visiteurs : elles apparaissent une fois enregistrés, dans les Préférences, un jeton GitHub et le dépôt de publication (`la-bede/cadence-databases-data` pour la Base La Bède). Sur un nouvel appareil, ces champs s'affichent à l'adresse [`preferences#publication`](https://la-bede.github.io/cadence-databases/preferences#publication).
+
+**Publier sa propre base.** N'importe qui peut publier sa base dans son propre dépôt GitHub (par exemple `prenom/cadence-databases-data`, avec au moins un README pour que la branche `main` existe) : jeton limité à ce dépôt, puis ce dépôt comme dépôt de publication. Publication, bandeau de mise à jour et blocage ne concernent alors que ce dépôt, jamais la Base La Bède. La vue « Base La Bède » du site reste celle de La Bède.
 
 Dans **Ma base**, **Exporter › Base La Bède › Publier** envoie la base dans le dépôt de données, en un seul commit : elle est en ligne une à deux minutes plus tard. Un bandeau signale les modifications non publiées, avec une page qui en donne le détail, pour les vérifier une par une et annuler celles qui ne doivent pas être publiées. Seul un compte autorisé sur le dépôt de données peut publier.
 
-Avec plusieurs appareils (PC, smartphone…), chacun avec son jeton : quand la base a été publiée depuis un autre appareil, le bandeau le signale. Si Ma base n'a pas changé sur cet appareil, **Mettre Ma base à jour** suffit ; sinon, le bandeau propose de voir les différences ou de remplacer Ma base par la version publiée (après une sauvegarde). **Exporter › Base La Bède › Charger la Base La Bède** fait la même chose à la main.
+Avec plusieurs appareils (PC, smartphone…), chacun avec son jeton : quand la base a été publiée depuis un autre appareil, le bandeau le signale. Si Ma base n'a pas changé sur cet appareil, **Mettre Ma base à jour** suffit ; sinon, le bandeau propose de voir les différences ou de remplacer Ma base par la version publiée (après une sauvegarde). Tant que Ma base n'est pas à jour, l'appareil ne peut pas publier. **Exporter › Base La Bède › Charger la Base La Bède** fait la même chose à la main.
 
 ### Préférences
 
@@ -88,10 +90,10 @@ Pseudo (repris dans les exports), tempo par défaut des tunes sans Q: (180 noire
 
 ### Base La Bède (dépôt de données)
 
-- Dépôt : [`la-bede/cadence-databases-data`](https://github.com/la-bede/cadence-databases-data), publié par GitHub Pages sur `https://la-bede.github.io/cadence-databases-data/`. Il est entièrement écrit par le bouton « Publier » (`js/public-data.js`) : `cadence-databases.json` (base complète, format sauvegarde, lue par le site), `cadence-index.json`, `json/`, `csv/`, `extra/` (TheSession-data), `README.md`, `LICENSE` (ODbL), `.nojekyll`.
+- Dépôt de publication : réglage de chaque appareil (`meta.github_repo`, avec le jeton, ni publié ni sauvegardé ; un appareil qui avait déjà un jeton reçoit `la-bede/cadence-databases-data`). Dépôt de la Base La Bède : [`la-bede/cadence-databases-data`](https://github.com/la-bede/cadence-databases-data), publié par GitHub Pages sur `https://la-bede.github.io/cadence-databases-data/`. Il est entièrement écrit par le bouton « Publier » (`js/public-data.js`) : `cadence-databases.json` (base complète, format sauvegarde, lue par le site), `cadence-index.json`, `json/`, `csv/`, `extra/` (TheSession-data), `README.md`, `LICENSE` (ODbL), `.nojekyll`.
 - Rien de personnel n'est publié : ni l'identifiant du navigateur, ni les jetons, ni les albums en attente, ni les réglages Spotify (liste blanche `PUBLIC_META`).
 - Le site lit `cadence-databases.json` et non le format TheSession-data, qui ne restitue pas tout (les compteurs de numéros, par exemple).
-- Publication : API Git Data de GitHub (un commit pour tous les fichiers), jeton *fine-grained* limité au dépôt de données (*Contents : Read and write*). Si la base publiée a changé depuis la dernière publication de ce navigateur, le site demande confirmation avant de la remplacer. Sur un appareil avec jeton, la date de la base publiée (lue en direct dans le dépôt, toutes les 5 minutes au plus et au retour dans l'appli) est comparée à celle de la dernière publication ou du dernier chargement de cet appareil : le bandeau propose alors la mise à jour (`newerPublished`).
+- Publication : API Git Data de GitHub (un commit pour tous les fichiers), jeton *fine-grained* limité au dépôt de données (*Contents : Read and write*). Si la base a été publiée depuis un autre appareil depuis la dernière publication ou le dernier chargement de ce navigateur, la publication est refusée : il faut d'abord mettre Ma base à jour, pour ne jamais écraser une publication plus récente. Sur un appareil avec jeton, la date de la base publiée (lue en direct dans le dépôt, toutes les 5 minutes au plus et au retour dans l'appli) est comparée à celle de la dernière publication ou du dernier chargement de cet appareil : le bandeau propose alors la mise à jour (`newerPublished`).
 - En Base La Bède, `model.readOnly()` est vrai : les éléments `.edit-only` sont masqués et toute écriture est refusée (`err.readOnly`).
 - Pour tester avec une autre adresse de données : `localStorage.setItem('cdb.dataUrl', 'http://…/')` dans la console.
 

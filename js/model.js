@@ -40,7 +40,7 @@ async function clearAll() {
 }
 
 /** Personal secrets: never written into backup files, never published. */
-export const SECRET_META = ['discogs_token', 'github_token'];
+export const SECRET_META = ['discogs_token', 'github_token', 'github_repo'];
 
 // ---------------------------------------------------------------- init
 
@@ -588,9 +588,9 @@ export const dropPendingAlbum = (url) => setMetaValue('pending_albums', pendingA
 
 /** Empties the database; identifier, username and import tokens are kept. */
 export async function clearDatabase() {
-  const { user_uuid, username: name, discogs_token, github_token, spotify_client_id, default_tempo, created } = S.meta;
+  const { user_uuid, username: name, discogs_token, github_token, github_repo, spotify_client_id, default_tempo, created } = S.meta;
   await clearAll();
-  await commit([{ store: 'meta', put: { key: 'main', user_uuid, username: name, discogs_token, github_token, spotify_client_id, default_tempo, created, counters: {} } }]);
+  await commit([{ store: 'meta', put: { key: 'main', user_uuid, username: name, discogs_token, github_token, github_repo, spotify_client_id, default_tempo, created, counters: {} } }]);
   await init();
 }
 
@@ -807,7 +807,10 @@ export async function restoreBackup(obj) {
   const ops = [];
   // this browser's own: its id and its secrets stay (a published base carries none of them)
   const meta = { ...obj.meta, key: 'main', user_uuid: obj.meta?.user_uuid || S.meta?.user_uuid || uuid() };
-  for (const k of SECRET_META) meta[k] = S.meta?.[k] || obj.meta?.[k] || '';
+  for (const k of SECRET_META) {
+    const v = S.meta?.[k] || obj.meta?.[k];
+    if (v !== undefined) meta[k] = v; else delete meta[k]; // never set: stays so (app.js, the repository of older devices)
+  }
   ops.push({ store: 'meta', put: meta });
   for (const name of Object.keys(STORES)) {
     if (name === 'meta') continue;

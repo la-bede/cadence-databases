@@ -12,6 +12,7 @@ import { canon } from './changes.js';
 import { exportFiles, cadenceIndex } from './export.js';
 import { stamp } from './util.js';
 
+/** The repository of Base La Bède, read by every visitor. */
 export const REPO = 'la-bede/cadence-databases-data';
 const BRANCH = 'main';
 export const DATA_FILE = 'cadence-databases.json';
@@ -27,6 +28,28 @@ export const publishedIndexUrl = () => dataUrl() + INDEX_FILE;
 /** Where the published base is read from; `localStorage['cdb.dataUrl']` overrides it (development). */
 export function dataUrl() {
   try { return localStorage.getItem('cdb.dataUrl') || DEFAULT_DATA_URL; } catch { return DEFAULT_DATA_URL; }
+}
+
+// ---------------------------------------------------------------- where this device publishes
+
+/**
+ * The repository this device publishes to (Préférences › Publication), « owner/name », or ''.
+ * Base La Bède for its maintainer; anyone else may publish their own base in their own repository.
+ */
+export function publishRepo() {
+  return String(model.S.meta?.github_repo || '').trim();
+}
+/** True when this device publishes Base La Bède itself. */
+export const publishesLabede = () => publishRepo().toLowerCase() === REPO;
+/** A device that publishes: a token and a repository. Publication, update banner and their checks need both. */
+export const canPublish = () => !!(model.S.meta?.github_token && publishRepo());
+/** Where GitHub Pages serves a repository: « owner/name » → https://owner.github.io/name/ */
+export const pagesUrl = (repo) => { const [owner, name] = repo.split('/'); return `https://${owner.toLowerCase()}.github.io/${name}/`; };
+/** « owner/name » from what is typed in the preferences (also a github.com address); null if it is not one. */
+export function cleanRepo(text) {
+  const s = String(text || '').trim().replace(/^https?:\/\/github\.com\//i, '').replace(/\.git$/i, '').replace(/\/+$/, '');
+  if (!s) return '';
+  return /^[\w.-]+\/[\w.-]+$/.test(s) ? s : null;
 }
 
 // ---------------------------------------------------------------- which base is shown
@@ -47,9 +70,9 @@ function checked(obj) {
   return obj;
 }
 
-/** The published base; the last copy seen when offline. */
-export async function loadPublished() {
-  const url = dataUrl() + DATA_FILE;
+/** The published base (Base La Bède, or the one served at `root`); the last copy seen when offline. */
+export async function loadPublished(root = dataUrl()) {
+  const url = root + DATA_FILE;
   try {
     const res = await fetch(url, { cache: 'no-cache' });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -88,8 +111,11 @@ function backupText(b) {
   return '{\n' + [...head, ...lists].join(',\n') + '\n}\n';
 }
 
+/** The name of the published base, in its files: « Base La Bède — cadence-databases », or its repository's. */
+const publishedTitle = () => `${!publishRepo() || publishesLabede() ? 'Base La Bède' : publishRepo()} — cadence-databases`;
+
 /** The data repository's licence: the ODbL notice recommended by Open Data Commons (full texts linked). */
-const LICENSE_TEXT = `Base La Bède — cadence-databases
+const licenseText = () => `${publishedTitle()}
 
 This database is made available under the Open Database License (ODbL) v1.0:
 https://opendatacommons.org/licenses/odbl/1-0/
@@ -108,26 +134,26 @@ dans le domaine public. Retrait sur demande.
 function readmeText(b) {
   const active = b.tunes.filter((x) => x.status === 'active').length;
   const settings = b.settings.filter((s) => b.tunes.find((x) => x.tune_id === s.tune_id)?.status === 'active').length;
-  return `# Base La Bède — cadence-databases
+  const labede = !publishRepo() || publishesLabede();
+  const index = (labede ? DEFAULT_DATA_URL : pagesUrl(publishRepo())) + INDEX_FILE;
+  return `# ${publishedTitle()}
 
 Base de tunes en notation ABC publiée depuis [cadence-databases](https://la-bede.github.io/cadence-databases/), lisible par tous.
 A database of tunes in ABC notation, published from [cadence-databases](https://la-bede.github.io/cadence-databases/), readable by anyone.
 
 ${active} tunes · ${settings} settings · ${b.recordings.length} recordings — publiée le / published on ${b.exported}.
 
-**Consulter / browse:** sur le site, en bas de page, choisir « Base La Bède » / on the site, choose “Base La Bède” at the bottom of the page.
-
-## Fichiers / Files
+${labede ? '**Consulter / browse:** sur le site, en bas de page, choisir « Base La Bède » / on the site, choose “Base La Bède” at the bottom of the page.\n\n' : ''}## Fichiers / Files
 
 - \`${DATA_FILE}\` : la base complète (format de sauvegarde de cadence-databases), lue par le site / the complete base, read by the site.
-- \`cadence-index.json\` : index de reconnaissance pour l'app [Cadence](https://batpapa.github.io/Cadence/) (Analyseur › roue dentée, « Réglages de l’analyseur » › Index de reconnaissance › Ajouter cette adresse : \`https://la-bede.github.io/cadence-databases-data/cadence-index.json\`) / recognition index for the Cadence app.
+- \`cadence-index.json\` : index de reconnaissance pour l'app [Cadence](https://batpapa.github.io/Cadence/) (Analyseur › roue dentée, « Réglages de l’analyseur » › Index de reconnaissance › Ajouter cette adresse : \`${index}\`) / recognition index for the Cadence app.
 - \`json/\`, \`csv/\` : format [TheSession-data](https://github.com/adactio/TheSession-data) (\`tunes\`, \`aliases\`, \`recordings\`) ; \`extra/\` : commentaires, artistes, compositeurs, albums, types, tunes supprimés ou fusionnés / comments, artists, composers, albums, types, deleted or merged tunes.
 
 Les numéros de tunes et de settings ne changent jamais / tune and setting ids never change.
 
 ## Licence / License
 
-[ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) — voir / see \`LICENSE\`. Citer « Base La Bède — cadence-databases » avec un lien vers ce dépôt / credit “Base La Bède — cadence-databases” with a link to this repository.
+[ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) — voir / see \`LICENSE\`. Citer « ${publishedTitle()} » avec un lien vers ce dépôt / credit “${publishedTitle()}” with a link to this repository.
 
 Ce dépôt est mis à jour par le bouton « Publier » de cadence-databases : ne pas le modifier à la main / this repository is updated by cadence-databases' “Publish” button: do not edit it by hand.
 `;
@@ -137,7 +163,7 @@ Ce dépôt est mis à jour par le bouton « Publier » de cadence-databases : ne
 export function publicFiles(b = publicBackup()) {
   return {
     'README.md': readmeText(b),
-    LICENSE: LICENSE_TEXT,
+    LICENSE: licenseText(),
     '.nojekyll': '\n',
     [DATA_FILE]: backupText(b),
     [INDEX_FILE]: JSON.stringify(cadenceIndex(), null, 1) + '\n',
@@ -171,7 +197,7 @@ export async function hasUnpublished() {
 let remoteCheck = null; // { at, base }
 const REMOTE_EVERY = 5 * 60 * 1000;
 export async function newerPublished() {
-  if (!model.S.meta?.github_token) return null;
+  if (!canPublish()) return null;
   if (remoteCheck && Date.now() - remoteCheck.at < REMOTE_EVERY) return remoteCheck.base;
   let base = null;
   try {
@@ -180,6 +206,14 @@ export async function newerPublished() {
   } catch { /* offline: nothing to say */ }
   remoteCheck = { at: Date.now(), base };
   return base;
+}
+
+/** Another repository: this device has never published nor loaded its base. */
+export function forgetPublished() {
+  remoteCheck = null;
+  void model.setMetaValue('published_exported', null);
+  void model.setMetaValue('published_hash', null);
+  void model.setMetaValue('published_at', null);
 }
 
 /** Remembers that Ma base now matches the published base (after a publication or a load). */
@@ -197,7 +231,7 @@ const ERRORS = { 401: 'err.ghToken', 403: 'err.ghForbidden', 404: 'err.ghRepo', 
 async function gh(token, path, { method = 'GET', body, raw = false } = {}) {
   let res;
   try {
-    res = await fetch(`https://api.github.com/repos/${REPO}${path}`, {
+    res = await fetch(`https://api.github.com/repos/${publishRepo()}${path}`, {
       method,
       headers: {
         Authorization: `Bearer ${token}`,
@@ -226,13 +260,14 @@ async function gh(token, path, { method = 'GET', body, raw = false } = {}) {
  */
 export async function publishedNow() {
   const token = model.S.meta?.github_token;
-  if (token) {
+  if (canPublish()) {
     try {
       return { base: checked(JSON.parse(await gh(token, `/contents/${DATA_FILE}?ref=${BRANCH}`, { raw: true }))), live: true };
     } catch (e) {
       if (e.status === 404) return { base: null, live: true };
-      // offline, expired token…: the copy served by the site
+      // offline, expired token…: the copy served by GitHub Pages
     }
+    if (!publishesLabede()) return { base: await loadPublished(pagesUrl(publishRepo())), live: false };
   }
   return { base: await loadPublished(), live: false };
 }
@@ -257,12 +292,13 @@ export function changeSummary(before, after) {
 
 /**
  * Publishes Ma base to the data repository, as one commit.
- * Returns { conflict: true } (nothing done) when the published base changed since this browser last
- * published or loaded it, unless `force`; { unchanged: true } when there is nothing new; else { message }.
+ * Returns { conflict: true } (nothing done) when the base was published from another device since this
+ * one last published or loaded it: publishing would erase that publication, Ma base must be updated
+ * first. { unchanged: true } when there is nothing new; else { message }.
  */
-export async function publish({ force = false } = {}) {
+export async function publish() {
   const token = model.S.meta?.github_token;
-  if (!token) throw new Error('err.ghNoToken');
+  if (!canPublish()) throw new Error('err.ghNoToken');
   const ref = await gh(token, `/git/ref/heads/${BRANCH}`);
   const head = ref.object.sha;
   let current = null;
@@ -271,7 +307,10 @@ export async function publish({ force = false } = {}) {
   } catch (e) {
     if (e.status !== 404) throw e; // 404: nothing published yet
   }
-  if (current && !force && current.exported !== model.S.meta?.published_exported) return { conflict: true, publishedAt: current.exported };
+  if (current && current.exported !== model.S.meta?.published_exported) {
+    remoteCheck = { at: Date.now(), base: current }; // the banner offers the update at once
+    return { conflict: true, publishedAt: current.exported };
+  }
 
   const b = { ...publicBackup(), exported: stamp() };
   const hash = await contentHash(b);

@@ -3,7 +3,7 @@
 import * as model from '../model.js';
 import { t, tErr, getLang } from '../i18n.js';
 import { html, $, shortDate, toast } from '../util.js';
-import { publicBackup, publishedNow, hasUnpublished, contentHash } from '../public-data.js';
+import { publicBackup, publishedNow, hasUnpublished, contentHash, canPublish } from '../public-data.js';
 import { diffBases } from '../changes.js';
 import { planUndo } from '../undo.js';
 import { renderBanner, publishFrom } from '../app.js';
@@ -74,7 +74,7 @@ export default async function changesPage(main, params, { setTitle }) {
       <p class="muted">${base ? t('chg.since', { date: shortDate(base.exported, getLang()) }) : t('chg.first')}${base && entries.length ? ' ' + t('chg.intro') : ''}</p>
       ${note ? html`<p class="notice">${note}</p>` : ''}
       ${entries.length
-        ? html`<div class="actions">${token ? html`<button type="button" class="btn primary" id="chg-publish">${t('pub.button')}</button>` : ''}<span class="muted" id="chg-progress" role="status"></span></div><p id="chg-status" role="status"></p>`
+        ? html`<div class="actions">${canPublish() && !(live && base && !same) ? html`<button type="button" class="btn primary" id="chg-publish">${t('pub.button')}</button>` : ''}<span class="muted" id="chg-progress" role="status"></span></div><p id="chg-status" role="status"></p>`
         : html`<p>${t('pub.unchanged')}</p>`}
       ${sections.map(([title, list]) => html`<h2>${t(title)} <span class="dim">${list.length}</span></h2>${list.map((e) => entry(e, !!base))}`)}`.toString();
     progress();

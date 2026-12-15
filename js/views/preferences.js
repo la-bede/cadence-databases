@@ -6,7 +6,7 @@ import { THEMES, applyTheme, getTheme } from '../app.js';
 import { spotifyRedirectUri } from '../import-recordings.js';
 import { OTHER_TYPE } from '../types.js';
 import { downloadBackup } from '../components.js';
-import { REPO } from '../public-data.js';
+import { REPO, cleanRepo, forgetPublished } from '../public-data.js';
 
 export default function preferences(main, params, ctx) {
   ctx.setTitle(t('prefs.title'));
@@ -40,7 +40,10 @@ export default function preferences(main, params, ctx) {
       <p class="help">${t('prefs.spotifyHelp', { uri: spotifyRedirectUri() })}</p>
       ${maintainer ? html`<div id="publication"><label for="p-github">${t('prefs.githubToken')}</label>
       <input type="password" id="p-github" name="github" value="${m.github_token || ''}" autocomplete="off" style="width:100%">
-      <p class="help">${t('prefs.githubHelp', { repo: REPO })}</p></div>` : ''}
+      <p class="help">${t('prefs.githubHelp')}</p>
+      <label for="p-repo">${t('prefs.githubRepo')}</label>
+      <input type="text" id="p-repo" name="github_repo" value="${m.github_repo || ''}" placeholder="${REPO}" autocomplete="off" autocapitalize="off" spellcheck="false" style="width:100%">
+      <p class="help">${t('prefs.githubRepoHelp', { repo: REPO })}</p></div>` : ''}
       <div class="actions"><button class="btn primary" type="submit">${t('prefs.save')}</button></div>
     </form>
 
@@ -87,7 +90,13 @@ export default function preferences(main, params, ctx) {
     await model.setUsername(f.username.value);
     await model.setMetaValue('discogs_token', f.discogs.value.trim());
     await model.setMetaValue('spotify_client_id', f.spotify.value.trim());
-    if (f.github) await model.setMetaValue('github_token', f.github.value.trim());
+    if (f.github) {
+      const repo = cleanRepo(f.github_repo.value);
+      if (repo === null) { toast(t('prefs.repoBad')); f.github_repo.focus(); return; }
+      await model.setMetaValue('github_token', f.github.value.trim());
+      if (repo !== (m.github_repo || '')) forgetPublished();
+      await model.setMetaValue('github_repo', repo);
+    }
     await model.setMetaValue('default_tempo', Math.min(300, Math.max(40, Number(f.tempo.value) || model.DEFAULT_TEMPO)));
     setLang(f.lang.value);
     applyTheme(f.theme.value);

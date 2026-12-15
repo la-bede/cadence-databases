@@ -2,9 +2,9 @@
 import * as model from '../model.js';
 import { t, tErr, getLang } from '../i18n.js';
 import { html, $, $$, download, toast, shortDate, copyText } from '../util.js';
-import { REPO, loadPublished, markPublished, hasUnpublished, publishedIndexUrl } from '../public-data.js';
+import { REPO, markPublished, hasUnpublished, publishedIndexUrl, newerPublished, publishedNow, publishRepo, publishesLabede, canPublish } from '../public-data.js';
 import { downloadBackup } from '../components.js';
-import { publishFrom } from '../app.js';
+import { publishFrom, pubVars } from '../app.js';
 import { exportFiles, exportZip, cadenceIndex } from '../export.js';
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -44,8 +44,9 @@ export default function exportView(main, params, ctx) {
   if (model.readOnly()) { dataView(main, ctx); return; }
   ctx.setTitle(t('exp.title'));
   const names = ['tunes', 'aliases', 'recordings'];
-  // publishing concerns the maintainer alone: shown once a GitHub token is saved (see preferences.js)
-  const maintainer = !!model.S.meta.github_token;
+  // publishing: shown once a GitHub token and a repository are saved (see preferences.js)
+  const maintainer = canPublish();
+  const pv = pubVars();
   const [before, after] = t('exp.cadenceIntro').split('{cadence}');
   main.innerHTML = html`
     <h1>${t('exp.title')}</h1>
@@ -79,16 +80,23 @@ export default function exportView(main, params, ctx) {
     </section>
 
     ${maintainer ? html`<section class="panel" id="publish">
-      <h2>4. ${t('pub.title')}</h2>
-      <p class="muted">${t('pub.intro')} <a href="https://github.com/${REPO}" target="_blank" rel="noopener">${REPO}</a>.</p>
+      <h2>4. ${publishesLabede() ? t('pub.title') : t('pub.titleOther')}</h2>
+      <p class="muted">${t('pub.intro', pv)} <a href="https://github.com/${publishRepo()}" target="_blank" rel="noopener">${publishRepo()}</a>.</p>
       <p class="dim" id="pub-status"></p>
       <div class="actions"><button type="button" class="btn primary" id="pub-go">${t('pub.button')}</button></div>
-      <h3>${t('pub.loadTitle')}</h3>
-      <p class="help">${t('pub.loadHelp')}</p>
-      <div class="actions"><button type="button" class="btn" id="pub-load">${t('pub.load')}</button></div>
+      <h3>${t('pub.loadTitle', pv)}</h3>
+      <p class="help">${t('pub.loadHelp', pv)}</p>
+      <div class="actions"><button type="button" class="btn" id="pub-load">${t('pub.load', pv)}</button></div>
     </section>` : ''}`.toString();
 
   const status = async () => {
+    // published from another device since: Ma base must be updated first (banner), never published over it
+    const newer = await newerPublished();
+    if (newer) {
+      $('#pub-go').hidden = true;
+      $('#pub-status').textContent = t('pub.blocked', pubVars({ date: shortDate(newer.exported, getLang()), time: String(newer.exported).slice(11, 16) }));
+      return;
+    }
     const at = model.S.meta.published_at;
     const lines = [at ? t('pub.last', { date: shortDate(at, getLang()) }) : t('pub.never')];
     if (at && await hasUnpublished()) lines.push(t('base.unpublished'));
@@ -97,13 +105,15 @@ export default function exportView(main, params, ctx) {
   if (maintainer) void status();
   $('#pub-go')?.addEventListener('click', (e) => publishFrom(e.currentTarget, $('#pub-status')));
   $('#pub-load')?.addEventListener('click', async () => {
-    if (!confirm(t('pub.loadConfirm'))) return;
+    if (!confirm(t('pub.loadConfirm', pv))) return;
     try {
-      const published = await loadPublished();
+      // from the repository of this device (live), or as GitHub Pages serves it
+      const published = (await publishedNow()).base;
+      if (!published) throw new Error('err.publicUnreachable');
       downloadBackup();
       await model.restoreBackup(published);
       await markPublished(published);
-      toast(t('pub.loaded'));
+      toast(t('pub.loaded', pv));
       ctx.render();
     } catch (err) { toast(tErr(err)); }
   });
