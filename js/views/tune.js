@@ -4,6 +4,8 @@ import { t, tErr, getLang } from '../i18n.js';
 import { html, raw, $, $$, shortDate, download, copyText, toast, slugFile } from '../util.js';
 import { buildAbc, modeLabel } from '../abc.js';
 import { renderScore, createPlayer } from '../player.js';
+import { highlightHtml } from '../editor.js';
+import { noteRange } from '../timing.js';
 import { typeOptions, tunePicker, textToHtml } from '../components.js';
 import { setNoIndex, setCanonical } from '../app.js';
 import notFound from './not-found.js';
@@ -108,7 +110,7 @@ export default function tunePage(main, params, ctx) {
           <div class="score"></div>
         </div>
         <div class="tab-panel abc-panel" role="tabpanel" hidden>
-          <pre class="abc-text">${abcOf(s)}</pre>
+          <pre class="abc-text">${raw(abcHtml(abcOf(s)))}</pre>
           <div class="actions">
             <a class="btn small edit-only" href="tunes/${tune.tune_id}/settings/${s.setting_id}/edit">${PENCIL}${t('tune.edit')}</a>
             <button type="button" class="btn small" data-copy>${t('tune.copy')}</button>
@@ -120,7 +122,7 @@ export default function tunePage(main, params, ctx) {
           <div class="player"></div>
           <button type="button" class="btn quiet" data-print>${t('tune.print')}</button>
         </div>
-        <p class="setting-foot">${modeLabel(s.mode, lang) || s.key} · ${s.meter} · ${model.authorOf(s) ? t('tune.added', { date: shortDate(s.date, lang), user: model.authorOf(s) }) : t('tune.addedNoUser', { date: shortDate(s.date, lang) })}${s.updated ? ' · ' + t('tune.updated', { date: shortDate(s.updated, lang) }) : ''}${sc.length ? html` · <a class="no-print" href="tunes/${tune.tune_id}#comment${sc[0].comment_id}">${t('tune.commentsOn', { n: sc.length })}</a>` : ''}</p>
+        <p class="setting-foot">${modeLabel(s.mode, lang) || s.key} · ${model.authorOf(s) ? t('tune.added', { date: shortDate(s.date, lang), user: model.authorOf(s) }) : t('tune.addedNoUser', { date: shortDate(s.date, lang) })}${s.updated ? ' · ' + t('tune.updated', { date: shortDate(s.updated, lang) }) : ''}${sc.length ? html`<span class="no-print"> · <a href="tunes/${tune.tune_id}#comment${sc[0].comment_id}">${t('tune.commentsOn', { n: sc.length })}</a></span>` : ''}</p>
       </section>`;
     })}
 
@@ -158,16 +160,35 @@ export default function tunePage(main, params, ctx) {
   const stuck = new IntersectionObserver((entries) => {
     for (const e of entries) e.target.classList.toggle('stuck', e.intersectionRatio < 1 && e.boundingClientRect.bottom >= window.innerHeight - 1);
   }, { rootMargin: '0px 0px -1px 0px', threshold: [0, 0.5, 0.9, 1] });
+  // Printed, each line of music is an image of its own, which a page break never cuts (css/print.css).
+  // Drawn when printing starts, from the button or from the browser's menu, then kept.
+  const printScores = () => {
+    for (const sec of $$('.setting', main)) {
+      if ($('.print-score', sec)) continue;
+      const el = document.createElement('div');
+      el.className = 'score print-score';
+      el.setAttribute('aria-hidden', 'true');
+      $('.sheet-panel', sec).before(el); // outside the tabs: drawn even while the ABC view is shown
+      renderScore(el, abcOf(model.getSetting(sec.dataset.sid)), { oneSvgPerLine: true, foregroundColor: '#000' });
+    }
+  };
+  window.addEventListener('beforeprint', printScores);
   for (const sec of $$('.setting', main)) {
     const s = model.getSetting(sec.dataset.sid);
     const abc = abcOf(s);
     const scoreEl = $('.score', sec);
     const visual = renderScore(scoreEl, abc);
-    if (visual) players.push(createPlayer($('.player', sec), scoreEl, visual));
+    // the ABC text follows the music too, as in the editor: the note being heard is marked
+    const pre = $('.abc-text', sec);
+    const onEvent = (ev) => {
+      pre.innerHTML = ev?.startChar != null ? abcHtml(abc, ...noteRange(abc, ev.startChar, ev.endChar)) : abcHtml(abc);
+      if (ev && !$('.abc-panel', sec).hidden) keepInView($('mark.play', pre), sec);
+    };
+    if (visual) players.push(createPlayer($('.player', sec), scoreEl, visual, { onEvent }));
     stuck.observe($('.sheet-bar', sec));
     for (const b of $$('[role=tab]', sec)) {
       b.addEventListener('click', () => {
-        // the music goes on in the ABC view, with its controls; at rest, they are with the sheet music only
+        // the music goes on in the ABC view, with its controls (the ABC text follows it); at rest, they are with the sheet music only
         sec.classList.toggle('abc-view', b.dataset.tab === 'abc');
         $('.sheet-bar', sec).hidden = b.dataset.tab === 'abc' && !$('.player.playing', sec);
         for (const o of $$('[role=tab]', sec)) o.setAttribute('aria-selected', String(o === b));
@@ -176,6 +197,9 @@ export default function tunePage(main, params, ctx) {
       });
     }
     $('[data-print]', sec).addEventListener('click', () => {
+      printScores();
+      // the address printed in the footer leads to this setting
+      history.replaceState(history.state, '', `${location.pathname}${location.search}#setting${s.setting_id}`);
       document.body.classList.add('print-one');
       sec.classList.add('print-target');
       const done = () => { document.body.classList.remove('print-one'); sec.classList.remove('print-target'); window.removeEventListener('afterprint', done); };
@@ -259,7 +283,20 @@ export default function tunePage(main, params, ctx) {
     });
   }
 
-  return () => { stuck.disconnect(); players.forEach((p) => p.destroy()); };
+  return () => { stuck.disconnect(); window.removeEventListener('beforeprint', printScores); players.forEach((p) => p.destroy()); };
+}
+
+/** ABC text in the colours of the editor, with the range [ms, me) marked as playing. */
+const abcHtml = (abc, ms, me) => highlightHtml(abc, ms, me).slice(0, -1);
+
+/** Brings the note being played back on screen, between the header and the player's bar, when it leaves it (as in Cadence). */
+function keepInView(el, sec) {
+  if (!el) return;
+  const r = el.getBoundingClientRect();
+  const top = document.querySelector('.site-header')?.getBoundingClientRect().bottom || 0;
+  const bottom = window.innerHeight - ($('.sheet-bar', sec)?.offsetHeight || 0);
+  if (r.top >= top && r.bottom <= bottom) return;
+  window.scrollBy({ top: r.top + r.height / 2 - (top + bottom) / 2, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 }
 
 function gone(main, tune, { setTitle, render }) {

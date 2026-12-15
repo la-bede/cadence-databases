@@ -124,7 +124,7 @@ tbody tr:hover { background: var(--surface); }
 td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* ---------- tune page ---------- */
-.tune-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; }
+.tune-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; margin: 14px 0 6px; }
 .tune-head h1 { margin: 0; font-size: 1.5rem; overflow-wrap: anywhere; }
 .btn svg { width: 14px; height: 14px; fill: currentColor; flex: none; }
 #manage-toggle { margin-left: auto; align-self: center; }
@@ -132,7 +132,7 @@ td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: now
 .aka-line { color: var(--dim); font-size: 0.9rem; margin: 0; }
 @media (max-width: 760px) {
   /* title and pencil on the first line, the rest right under */
-  .tune-head { display: grid; grid-template-columns: 1fr auto; gap: 0 10px; }
+  .tune-head { display: grid; grid-template-columns: 1fr auto; gap: 0 10px; margin-top: 10px; }
   .tune-head h1 { font-size: 1.35rem; }
   .tune-head .tune-meta { grid-row: 2; grid-column: 1 / -1; }
   #manage-toggle { align-self: start; }
@@ -160,10 +160,12 @@ td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: now
 .tabs [role="tab"][aria-selected="true"] { background: var(--bg); border-color: var(--border); color: var(--text); font-weight: 600; }
 .tab-panel[hidden] { display: none; }
 .abc-text {
-  font-family: var(--mono); font-size: 0.9rem; background: var(--surface); border: 1px solid var(--border);
+  font-family: var(--mono); font-size: 0.9rem; background: var(--abc-paper); color: var(--abc-ink); border: 1px solid var(--border);
   border-radius: var(--radius); padding: 10px 12px; white-space: pre-wrap; word-break: break-word; margin: 0; overflow-x: auto;
 }
-.score { color: var(--score); width: 100%; max-width: 832px; margin-inline: auto; overflow-x: auto; }
+.score { color: var(--score); width: 100%; max-width: 832px; margin-inline: auto; overflow-x: auto; background: var(--score-paper); }
+/* dark theme: the score on Cadence's sepia paper (css/themes.css) */
+[data-theme="cadence-dark"] .score { padding: 10px 12px; border-radius: var(--radius); }
 /* abcjs reserves the height as a percentage of the width of the parent, wider than .score: blank under the music */
 .score.abcjs-container { display: block !important; padding-bottom: 0 !important; }
 .score svg { display: block !important; position: static !important; width: 100%; height: auto; }
@@ -196,7 +198,7 @@ td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: now
   .sheet-bar:has(.playing) [data-print] { display: none; }
 }
 .abcjs-cursor { stroke: var(--cursor); stroke-width: 2; }
-.score .abcjs-note_selected, .score .abcjs-highlight { fill: var(--accent); }
+.score .abcjs-note_selected, .score .abcjs-highlight { fill: var(--score-play); }
 
 .manage { margin: 10px 0 14px; padding: 12px 16px; background: var(--surface); border-radius: var(--radius); }
 .manage[hidden] { display: none; }

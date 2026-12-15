@@ -129,21 +129,28 @@ test('stamp format', () => {
 });
 
 // ------------------------------------------------ editor
-test('tokenize colours', () => {
-  const tk = tokenize('X:1\nK:D\n|:"Am"A2 !trill!B {c}d|1 e:|2 f|]% fin');
+test('tokenize colours (ABC Transcription Tools rules)', () => {
+  const src = 'X:1\nT:Titre\nK:D\n%%MIDI program 1\n|:"Am"A2 !trill!B {c}d|1 ~e:|2 [CEG] (3fga [K:G] z2|]% fin';
+  const tk = tokenize(src);
   const of = (cls) => tk.filter(([c]) => c === cls).map(([, s]) => s);
-  eq(of('t-field'), ['X:', 'K:']);
+  eq(of('t-tag'), ['X:', 'T:', 'K:', '[K:G]']);
+  eq(of('t-hval'), ['1', 'D']);
+  eq(of('t-title'), ['Titre']);
+  eq(of('t-meta'), ['%%MIDI program 1', '{c}']);
   eq(of('t-str'), ['"Am"']);
-  eq(of('t-deco'), ['!trill!']);
-  eq(of('t-grace'), ['{c}']);
-  eq(of('t-bar'), ['|:', '|1', ':|2', '|]']);
+  eq(of('t-qual'), ['!trill!']);
+  eq(of('t-bar'), ['|:', '|', ':|', '|]']);
+  eq(of('t-ending'), ['1', '2']);
+  eq(of('t-prefix'), ['~']);
+  eq(of('t-builtin'), ['[CEG]']);
+  eq(of('t-num'), ['(3']);
   eq(of('t-cmt'), ['% fin']);
-  eq(tk.map(([, s]) => s).join(''), 'X:1\nK:D\n|:"Am"A2 !trill!B {c}d|1 e:|2 f|]% fin');
+  eq(tk.map(([, s]) => s).join(''), src);
 });
 
 test('highlight mark', () => {
   const h = highlightHtml('K:D\nabc', 5, 6);
-  if (!h.includes('<mark class="play">b</mark>')) throw new Error(h);
+  if (!h.includes('<mark class="play"><span class="t-note">b</span></mark>')) throw new Error(h);
 });
 
 // ------------------------------------------------ set splitting (real titles from Bandcamp albums)

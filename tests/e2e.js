@@ -58,7 +58,7 @@ async function run() {
   setVal(ta, ta.value.replace(/K:\n?$/, 'K:G\n|:"G"GAB c2d|e4 d2:|\n|:!trill!g2 f e2 d|{c}B4 A2:|'));
   await until(() => $('#pv-score svg'), 4000, 'preview');
   check($('#pv-score svg'), 'live sheet-music preview');
-  check($('.abc-editor pre .t-str') && $('.abc-editor pre .t-bar') && $('.abc-editor pre .t-deco'), 'editor colours: strings, bars, decorations');
+  check($('.abc-editor pre .t-str') && $('.abc-editor pre .t-bar') && $('.abc-editor pre .t-qual'), 'editor colours: strings, bars, decorations');
   check(await until(() => $('#pv-controls .play')).catch(() => null), 'preview play controls');
   $('#sf').requestSubmit();
   await until(() => /^tunes\/1#setting1$/.test(path()), 6000, 'redirect after create');

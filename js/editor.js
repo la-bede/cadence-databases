@@ -1,12 +1,52 @@
 // cadence-databases — AGPL-3.0-or-later
-// Coloured ABC editor (colours after michaeleskin.com/abc): a transparent textarea
-// over a highlighted <pre>. Supports a "playing" mark synchronised with playback.
+// Coloured ABC editor: a transparent textarea over a highlighted <pre>. Supports a "playing"
+// mark synchronised with playback. The colours and the rules are those of the ABC Transcription
+// Tools (github.com/seisiuneer/abc-transcription-tools, CodeMirror mode "abc-plus" in app.js,
+// classes .cm-abc-* in app.css): see css/editor.css.
 
 import { esc } from './util.js';
 
-const BAR_RE = /^(?::*\|[|\]:]*|::+)(\d+(?:[,-]\d+)*)?/;
+// ---------- token rules of the "abc-plus" mode, unchanged
+const NOTE_RE = /^(?:\^{1,2}|_{1,2}|=)?[A-Ga-g](?:[,']+)?(?:\d+(?:\/\d+)?|\/\d+|\/\/|\/)?/;
+const REST_RE = /^[zx](?:\d+\/?\d*|\/\d+|\/)?/i;
+const TUPLET_RE = /^\(\d+/;
+const DECO_RE = /^(?:!(?:[^!\n]+)!|\+(?:[^+\n]+)\+)/;
+const FONT_RE = /^\s*%%(?:gchordfont|partsfont|tripletfont|vocalfont|textfont|annotationfont|historyfont|infofont|measurefont|repeatfont|wordsfont|composerfont|titlefont|subtitlefont|tempofont|voicefont|headerfont|tablabelfont|tabnumberfont|tabgracefont|barlabelfont|barnumberfont|barnumfont)\b.*$/i;
+/** The tool's own %directives (%add_link_to_thesession, %swing…). */
+const EXTENDED = new RegExp(`^%(?:${[
+  'pdfquality pdf_between_tune_space pdfname pdffont addtitle addsubtitle urladdtitle urladdsubtitle',
+  'titlefontsize subtitlefontsize titlelinespacing subtitlelinespacing addtoc addsortedtoc addlinkbacktotoc',
+  'tocheader toctopoffset toctitleoffset toctitlefontsize tocfontsize toclinespacing addindex addsortedindex',
+  'addlinkbacktoindex indexheader indextopoffset indextitleoffset indextitlefontsize indexfontsize',
+  'indexlinespacing no_toc_or_index_links toc_no_page_numbers index_no_page_numbers firstpagenumber',
+  'pagenumberhoffset pagenumbervoffset pageheader pagefooter headerfooterfontsize headervoffset footervoffset',
+  'urlpageheader urlpagefooter textincipitsfontsize textincipitslinespacing add_all_links_to_thesession',
+  'add_all_playback_links add_all_playback_volumes playback_links_are_complete_tunebook add_all_fonts',
+  'swing_all_hornpipes noswing_all_hornpipes no_edit_allowed links_open_in_editor qrcode caption_for_qrcode',
+  'abcjs_soundfont soundfont hyperlink add_link_to_thesession add_playback_link swing swing_offset noswing',
+  'bodhran_tuning bodhran_pitch banjo_style grace_duration_ms roll_2_params roll_3_params',
+  'use_original_abcjs_roll_solution abcjs_release_decay_time use_custom_gm_sounds disable_play_highlight',
+  'play_highlight_v1_only irish_rolls_on irish_rolls_off voice_tuning_cents tab_first_voice_only',
+  'tab_first_voice_exclude reverb ornament_divider ornament_offset tremolo_divider play_flatten_parts',
+  'allow_lowercase_chords hide_first_title_on_play hide_vskip_on_play hide_information_labels hide_rhythm_tag',
+  'hide_composer_tag hide_part_tags hide_player_part_tags hide_dynamics hide_cautionary_ks left_justify_titles',
+  'no_title_reverser whistle_tab_key whistle_tab_octave recorder_tab_key recorder_tab_octave enable_hyperlinks',
+  'disable_hyperlinks play_alternate_chords force_power_chords custom_instrument_volume_scale',
+  'custom_instrument_[1-8]_volume_scale custom_instrument_fade custom_instrument_[1-8]_fade abcjs_render_params',
+  'tocleftoffset tocrightoffset indexleftoffset indexrightoffset pdf_notation_width pdf_left_margin',
+  'toc_index_backlink_vpos pdf_notation_percent_width tablature_only',
+].join(' ').split(' ').join('|')})\\b.*`, 'i');
 
-/** Splits ABC text into [class, text] tokens covering the whole input. */
+/** Class of each style of the mode (abc-bar → t-bar…). */
+const CLS = {
+  'abc-bar': 't-bar', 'abc-ending': 't-ending', 'abc-header-tag': 't-tag', 'abc-header-val': 't-hval',
+  'abc-header-title': 't-title', 'abc-note': 't-note', 'abc-string': 't-str', 'abc-builtin': 't-builtin',
+  'abc-qualifier': 't-qual', 'abc-number': 't-num', 'abc-operator': 't-op', 'abc-comment': 't-cmt',
+  'abc-meta': 't-meta', 'abc-font-directive': 't-font', 'abc-note-prefix': 't-prefix',
+  'abc-extended-directive': 't-ext', 'abc-abccss': 't-css',
+};
+
+/** Splits ABC text into [class, text] tokens covering the whole input, as the mode cuts each line. */
 export function tokenize(text) {
   const out = [];
   const push = (cls, s) => {
@@ -15,66 +55,63 @@ export function tokenize(text) {
     if (last && last[0] === cls) last[1] += s;
     else out.push([cls, s]);
   };
-  const lines = String(text ?? '').split('\n');
-  let inHeader = true;
-  lines.forEach((line, li) => {
+  const state = { inCss: false, wantEndingDigits: false, inHeaderVal: false, inTitleVal: false };
+  String(text ?? '').split('\n').forEach((line, li) => {
     if (li > 0) push('', '\n');
-    if (/^\s*$/.test(line)) { push('', line); return; }
-    if (/^X:/.test(line)) inHeader = true;
-    if (line.startsWith('%')) { push('t-cmt', line); return; }
-    const fm = line.match(/^([A-Za-z+]:)(.*)$/);
-    if (fm && (inHeader || /^[A-Za-z]:/.test(line))) {
-      push('t-field', fm[1]);
-      const v = fm[2];
-      const ci = v.indexOf('%');
-      if (ci >= 0) { push('t-value', v.slice(0, ci)); push('t-cmt', v.slice(ci)); } else push('t-value', v);
-      if (fm[1] === 'K:') inHeader = false;
-      return;
+    // the stream of CodeMirror over one line
+    let pos = 0;
+    const match = (re) => { const m = line.slice(pos).match(re); if (m) pos += m[0].length; return m; };
+    const sol = () => pos === 0;
+    const afterBarExpectsDigits = () => { let i = pos; while (i < line.length && /\s/.test(line[i])) i++; return i < line.length && /\d/.test(line[i]); };
+    state.wantEndingDigits = false;
+    const token = () => {
+      if (state.inCss) {
+        if (sol() && match(/^\s*%%endcss\b.*$/i)) { state.inCss = false; return 'abc-meta'; }
+        pos = line.length; return 'abc-abccss';
+      }
+      if (sol()) {
+        if (match(/^\s*%%begincss\b.*$/i)) { state.inCss = true; return 'abc-meta'; }
+        if (match(FONT_RE)) return 'abc-font-directive';
+        if (match(/^\s*%%[A-Za-z].*$/)) return 'abc-meta';
+      }
+      if (sol() && match(EXTENDED)) return 'abc-extended-directive';
+      if (line[pos] === '%') { pos = line.length; return 'abc-comment'; }
+      if (match(/^\s+/)) return null;
+      if (state.inTitleVal) { state.inTitleVal = false; pos = line.length; return 'abc-header-title'; }
+      if (state.inHeaderVal) { state.inHeaderVal = false; pos = line.length; return 'abc-header-val'; }
+      if (sol() && match(/^\s*T\s*:\s*/)) { state.inTitleVal = true; return 'abc-header-tag'; }
+      if (sol() && match(/^\s*(?:[A-Za-z]|[+])\s*:\s*/)) { state.inHeaderVal = true; return 'abc-header-tag'; }
+      if (state.wantEndingDigits) {
+        match(/^\s*/);
+        if (match(/^\d+\b/)) { state.wantEndingDigits = false; return 'abc-ending'; }
+        state.wantEndingDigits = false;
+      }
+      if (match(/^\[[A-Za-z]\s*:[^\]\n]*\]/)) return 'abc-header-tag';
+      if (match(/^\[(\d+)\b/)) return 'abc-ending';
+      if (match(/^::/)) return 'abc-bar';
+      if (match(/^\|\]/)) return 'abc-bar';
+      if (match(/^\[\|/)) return 'abc-bar';
+      if (match(/^\|:/) || match(/^:\|/) || match(/^\|\|/) || match(/^\|/)) { state.wantEndingDigits = afterBarExpectsDigits(); return 'abc-bar'; }
+      if (match(/^"[^"\n]*"/)) return 'abc-string';
+      if (match(/^\[(?:\^{1,2}|_{1,2}|=)?[A-Ga-g][^\]\n]*\]/)) return 'abc-builtin';
+      if (match(DECO_RE)) return 'abc-qualifier';
+      if (match(/^\{[^}\n]*\}/)) return 'abc-meta';
+      if (match(TUPLET_RE)) return 'abc-number';
+      if (match(REST_RE)) return 'abc-note';
+      if (match(/^([.~uvHJjLMOPRSTt]+)(?=(?:\^{1,2}|_{1,2}|=)?[A-Ga-g])/)) return 'abc-note-prefix';
+      if (match(NOTE_RE)) return 'abc-note';
+      if (match(/^[-()]/)) return 'abc-operator';
+      if (match(/^\\$/)) return 'abc-meta';
+      pos++;
+      return null;
+    };
+    // a header tag at the end of its line leaves its value pending, as in CodeMirror: it is for this line only
+    while (pos < line.length) {
+      const start = pos;
+      const style = token();
+      push(CLS[style] || '', line.slice(start, pos));
     }
-    inHeader = false;
-    let i = 0;
-    const n = line.length;
-    while (i < n) {
-      const c = line[i];
-      const rest = line.slice(i);
-      if (c === '%') { push('t-cmt', rest); break; }
-      if (c === '"') {
-        let j = line.indexOf('"', i + 1);
-        if (j < 0) j = n - 1;
-        push('t-str', line.slice(i, j + 1)); i = j + 1; continue;
-      }
-      if (c === '!') {
-        const j = line.indexOf('!', i + 1);
-        if (j > i) { push('t-deco', line.slice(i, j + 1)); i = j + 1; continue; }
-      }
-      if (c === '{') {
-        let j = line.indexOf('}', i + 1);
-        if (j < 0) j = n - 1;
-        push('t-grace', line.slice(i, j + 1)); i = j + 1; continue;
-      }
-      if (c === '[') {
-        let m = rest.match(/^\[[A-Za-z]:[^\]]*\]?/);
-        if (m) { push('t-inline', m[0]); i += m[0].length; continue; }
-        m = rest.match(/^\[\d+(?:[,-]\d+)*/);
-        if (m) { push('t-bar', m[0]); i += m[0].length; continue; }
-        m = rest.match(/^\[\|[|:\]]*/);
-        if (m) { push('t-bar', m[0]); i += m[0].length; continue; }
-      }
-      if (c === '|' || (c === ':' && (line[i + 1] === '|' || line[i + 1] === ':'))) {
-        const m = rest.match(BAR_RE);
-        if (m) { push('t-bar', m[0]); i += m[0].length; continue; }
-      }
-      if (c === '(' && /\d/.test(line[i + 1] || '')) {
-        const m = rest.match(/^\(\d(?::\d*){0,2}/);
-        push('t-num', m[0]); i += m[0].length; continue;
-      }
-      if (/[\d/<>]/.test(c)) {
-        const m = rest.match(/^[\d/]+|^[<>]+/);
-        push('t-num', m[0]); i += m[0].length; continue;
-      }
-      push('', c);
-      i++;
-    }
+    state.inHeaderVal = state.inTitleVal = false;
   });
   return out;
 }

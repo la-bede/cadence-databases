@@ -1,14 +1,28 @@
-/* cadence-databases — AGPL-3.0-or-later — printing a single setting's sheet music */
+/* cadence-databases — AGPL-3.0-or-later — printing a tune's sheet music
+   Each line of music is its own image (.print-score, drawn by js/views/tune.js): a page break falls
+   between two lines, never through one. Black ink on white paper, whatever the theme.
+   No @page margin: the browser keeps its own, and in them its headers and footers (title, date,
+   address of the page with the setting, page numbers), as on thesession.org. */
+
+/* on screen, the printed score is drawn out of sight, at the width of the score */
+.print-score { position: absolute; left: -10000px; top: 0; width: 832px; }
+
 @media print {
-  :root { --score: #000 !important; }
-  body { background: #fff !important; color: #000 !important; }
-  .site-header, .site-footer, .no-print, .tabs, .player, .comments, .aliases form, .actions, .tune-meta a.rec-link { display: none !important; }
+  :root { --score: #000 !important; --score-paper: transparent !important; color-scheme: light !important; }
+  html, body { background: #fff !important; color: #000 !important; }
+  body { display: block !important; min-height: 0 !important; }
+  .tune-meta { color: #444 !important; }
+  .site-header, .site-footer, .base-banner, .no-print, .tabs, .player, .comments, .aliases form, .actions, .tune-meta a.rec-link { display: none !important; }
   main { padding: 0 !important; max-width: none !important; }
   body.print-one .setting:not(.print-target) { display: none !important; }
   body.print-one .aka-line, body.print-one .tune-meta > :not(:first-child) { display: none !important; }
-  .score { max-width: none !important; }
-  .setting { border: none !important; break-inside: avoid; }
-  .tab-panel.abc-panel { display: none !important; }
-  .tab-panel.sheet-panel { display: block !important; }
-  .score svg { width: 100% !important; }
+  .tune-head { break-after: avoid; }
+  .tune-head h1 { color: #000; }
+  .setting { border: none !important; padding: 0 !important; background: none !important; }
+  .setting + .setting { break-before: auto; margin-top: 10mm; }
+  .tab-panel { display: none !important; }
+  .print-score { position: static !important; width: auto !important; max-width: none !important; padding: 0 !important; margin: 4mm 0 0 !important; }
+  .print-score svg { width: 100% !important; height: auto !important; break-inside: avoid; page-break-inside: avoid; }
+  .print-score > div, .print-score > svg { break-inside: avoid; }
+  .setting-foot { color: #444 !important; margin-top: 3mm; break-before: avoid; }
 }

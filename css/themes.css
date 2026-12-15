@@ -22,17 +22,13 @@
   --score: #111111;
   --highlight: rgba(138, 59, 18, 0.18);
   --cursor: #c0392b;
-  /* ABC syntax colours (michaeleskin.com/abc palette) */
-  --abc-field: #a0522d;
-  --abc-value: #1f4e79;
-  --abc-string: #8b00c9;
-  --abc-bar: #0000ee;
-  --abc-comment: #2e8b57;
-  --abc-deco: #c05a00;
-  --abc-grace: #008080;
-  --abc-num: #707070;
-  --abc-inline: #a0522d;
+  /* paper of the ABC text: that of the ABC Transcription Tools (#FDFDFD), ink black; colours in css/editor.css */
+  --abc-paper: #fdfdfd;
+  --abc-ink: #000000;
   --abc-play: rgba(255, 200, 0, 0.55);
+  /* the score: on the page, its notes played in --score-play */
+  --score-paper: transparent;
+  --score-play: var(--accent);
   color-scheme: light;
 }
 
@@ -75,19 +71,14 @@
   --font: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
   --radius: 8px;
-  --score: #e8e8e8;
   --highlight: rgba(139, 124, 248, 0.28);
-  --cursor: #8b7cf8;
-  --abc-field: #e0a370;
-  --abc-value: #8cc4ff;
-  --abc-string: #d49cff;
-  --abc-bar: #6ea8ff;
-  --abc-comment: #6fcf97;
-  --abc-deco: #ffb366;
-  --abc-grace: #4dd0c8;
-  --abc-num: #9a9a9a;
-  --abc-inline: #e0a370;
-  --abc-play: rgba(251, 191, 36, 0.35);
+  --cursor: #be123c;
+  /* score and ABC on Cadence's sepia paper (Cadence, ABC_PAPERS.sepia) */
+  --score: #2b2418;
+  --score-paper: #f6efe2;
+  --score-play: #be123c;
+  --abc-paper: #f6efe2;
+  --abc-play: rgba(251, 191, 36, 0.55);
   color-scheme: dark;
 }
 

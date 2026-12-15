@@ -4,7 +4,7 @@
   position: relative;
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  background: var(--elevated);
+  background: var(--abc-paper);
 }
 .abc-editor pre,
 .abc-editor textarea {
@@ -24,7 +24,7 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  color: var(--text);
+  color: var(--abc-ink);
   overflow: hidden;
 }
 .abc-editor textarea {
@@ -35,23 +35,32 @@
   resize: vertical;
   background: transparent;
   color: transparent;
-  caret-color: var(--text);
+  caret-color: var(--abc-ink);
   border-radius: var(--radius);
   overflow: hidden;
 }
 .abc-editor textarea::selection { background: var(--highlight); color: transparent; }
 .abc-editor textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 
-.t-field { color: var(--abc-field); font-weight: 600; }
-.t-value { color: var(--abc-value); }
-.t-str { color: var(--abc-string); }
-.t-bar { color: var(--abc-bar); font-weight: 600; }
-.t-cmt { color: var(--abc-comment); font-style: italic; }
-.t-deco { color: var(--abc-deco); }
-.t-grace { color: var(--abc-grace); }
-.t-num { color: var(--abc-num); }
-.t-inline { color: var(--abc-inline); }
-.abc-editor mark.play { background: var(--abc-play); color: inherit; border-radius: 2px; }
+/* ABC colours of the ABC Transcription Tools (app.css, .cm-abc-*), identical in every theme */
+.t-bar { color: #006999; }                            /* barlines & repeats */
+.t-ending { color: #006999; }                         /* digits in |1, :|2, [1, [2 */
+.t-tag { color: #0000a0; font-weight: bold; }         /* X: T: L: …, [K:…] */
+.t-hval { color: #040404; }                           /* header value */
+.t-title { color: #00608a; font-weight: bold; }       /* T: value */
+.t-note { color: #000000; }                           /* notes, rests */
+.t-str { color: #6200a8; }                            /* "chords" */
+.t-builtin { color: #487830; }                        /* note-chords [CEG] */
+.t-qual { color: #73160d; }                           /* !trill! +orn+ */
+.t-num { color: #010604; }                            /* tuplets */
+.t-op { color: #050505; }                             /* ties, slurs () - */
+.t-cmt { color: #005231; font-style: italic; }
+.t-meta { color: #5924bc; font-weight: bold; }        /* %% directives, {grace} */
+.t-font { color: #7c2243; }                           /* %%…font */
+.t-prefix { color: #148500; }                         /* ~ . u v H T… before a note */
+.t-ext { color: #b00023; }                            /* the tool's own %directives */
+.t-css { color: #a300a3; }                            /* %%begincss … %%endcss */
+.abc-editor mark.play, .abc-text mark.play { background: var(--abc-play); color: inherit; border-radius: 2px; }
 
 .editor-layout { display: grid; grid-template-columns: 1fr; gap: 14px; }
 @media (min-width: 1100px) {
