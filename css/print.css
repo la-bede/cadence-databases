@@ -5,7 +5,7 @@
    address of the page with the setting, page numbers), as on thesession.org. */
 
 /* on screen, the printed score is drawn out of sight, at the width of the score */
-.print-score { position: absolute; left: -10000px; top: 0; width: 832px; }
+.print-score { position: absolute !important; left: -10000px; top: 0; width: 832px; } /* abcjs puts position: relative on it */
 
 @media print {
   :root { --score: #000 !important; --score-paper: transparent !important; color-scheme: light !important; }

@@ -124,7 +124,7 @@ tbody tr:hover { background: var(--surface); }
 td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* ---------- tune page ---------- */
-.tune-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; margin: 14px 0 6px; }
+.tune-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; margin: 8px 0 6px; }
 .tune-head h1 { margin: 0; font-size: 1.5rem; overflow-wrap: anywhere; }
 .btn svg { width: 14px; height: 14px; fill: currentColor; flex: none; }
 #manage-toggle { margin-left: auto; align-self: center; }
@@ -132,7 +132,7 @@ td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: now
 .aka-line { color: var(--dim); font-size: 0.9rem; margin: 0; }
 @media (max-width: 760px) {
   /* title and pencil on the first line, the rest right under */
-  .tune-head { display: grid; grid-template-columns: 1fr auto; gap: 0 10px; margin-top: 10px; }
+  .tune-head { display: grid; grid-template-columns: 1fr auto; gap: 0 10px; margin-top: 6px; }
   .tune-head h1 { font-size: 1.35rem; }
   .tune-head .tune-meta { grid-row: 2; grid-column: 1 / -1; }
   #manage-toggle { align-self: start; }
