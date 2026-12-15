@@ -163,8 +163,28 @@ export async function hasUnpublished() {
   return (await contentHash()) !== model.S.meta?.published_hash;
 }
 
+/**
+ * On a maintainer's device: the published base when it was published since this device last published
+ * or loaded it (from another device), else null. Only the live copy of the repository counts: the site
+ * serves a publication a minute or two late, which would look like another one. Read every 5 minutes at most.
+ */
+let remoteCheck = null; // { at, base }
+const REMOTE_EVERY = 5 * 60 * 1000;
+export async function newerPublished() {
+  if (!model.S.meta?.github_token) return null;
+  if (remoteCheck && Date.now() - remoteCheck.at < REMOTE_EVERY) return remoteCheck.base;
+  let base = null;
+  try {
+    const now = await publishedNow();
+    if (now.live && now.base && now.base.exported !== model.S.meta?.published_exported) base = now.base;
+  } catch { /* offline: nothing to say */ }
+  remoteCheck = { at: Date.now(), base };
+  return base;
+}
+
 /** Remembers that Ma base now matches the published base (after a publication or a load). */
 export async function markPublished(b, hash) {
+  remoteCheck = null;
   await model.setMetaValue('published_exported', b.exported);
   await model.setMetaValue('published_hash', hash ?? await contentHash(b));
   await model.setMetaValue('published_at', stamp());

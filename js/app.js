@@ -5,7 +5,8 @@ import * as model from './model.js';
 import { t, tErr, getLang, setLang, LANGS } from './i18n.js';
 import { html, $, toast, shortDate, copyText } from './util.js';
 import { BASE_PATH, url } from './paths.js';
-import { chosenBase, chooseBase, loadPublished, hasUnpublished, publish, publishedIndexUrl } from './public-data.js';
+import { chosenBase, chooseBase, loadPublished, hasUnpublished, publish, publishedIndexUrl, newerPublished, markPublished } from './public-data.js';
+import { downloadBackup } from './components.js';
 
 export { url };
 
@@ -184,10 +185,18 @@ export async function render() {
 /** The line under the header: which base is shown, and what is not published yet. */
 export async function renderBanner() {
   const el = $('#base-banner');
+  let newer = null;
   if (model.readOnly()) {
     el.innerHTML = html`<span>${t('base.labedeBanner', { date: publishedAt ? shortDate(publishedAt, getLang()) : '—' })}</span>
       <button type="button" class="linkbtn" data-copy-index title="${publishedIndexUrl()}">${t('base.copyIndex')}</button>
       <button type="button" class="linkbtn" data-base="local">${t('base.toLocal')}</button>`.toString();
+  } else if (model.S.meta?.github_token && (newer = await newerPublished())) {
+    // published from another device since this one last published or loaded Base La Bède
+    const when = { date: shortDate(newer.exported, getLang()), time: String(newer.exported).slice(11, 16) };
+    const empty = !model.S.tunes.size && !model.S.recordings.size;
+    el.innerHTML = !empty && await hasUnpublished()
+      ? html`<span>${t('base.newerAndLocal', when)}</span> <a href="modifications">${t('base.seeDiff')}</a> <button type="button" class="linkbtn" data-replace>${t('base.replace')}</button>`.toString()
+      : html`<span>${t('base.newer', when)}</span> <button type="button" class="linkbtn" data-update>${t('base.update')}</button>`.toString();
   } else if (model.S.meta?.github_token && await hasUnpublished()) {
     el.innerHTML = html`<span>${t('base.unpublished')}</span> <a href="modifications">${t('chg.see')}</a> <button type="button" class="linkbtn" data-publish>${t('pub.button')}</button>`.toString();
   } else {
@@ -196,8 +205,29 @@ export async function renderBanner() {
   }
   el.hidden = false;
   el.querySelector('[data-publish]')?.addEventListener('click', (e) => publishFrom(e.target, el.querySelector('span')));
+  // nothing to lose: Ma base is what was last published here, the update needs no confirmation
+  el.querySelector('[data-update]')?.addEventListener('click', (e) => updateFromPublished(newer, e.target, el.querySelector('span'), false));
+  el.querySelector('[data-replace]')?.addEventListener('click', (e) => {
+    if (confirm(t('base.replaceConfirm'))) updateFromPublished(newer, e.target, el.querySelector('span'), true);
+  });
   el.querySelector('[data-base]')?.addEventListener('click', (e) => switchBase(e.target.dataset.base));
   el.querySelector('[data-copy-index]')?.addEventListener('click', async () => { if (await copyText(publishedIndexUrl())) toast(t('exp.linkCopied')); });
+}
+
+/** Ma base becomes the published base `b` (after a backup of it, when it holds unpublished changes). */
+async function updateFromPublished(b, button, status, backup) {
+  button.disabled = true;
+  try {
+    if (backup) downloadBackup();
+    await model.restoreBackup(b);
+    await markPublished(b);
+    await render();
+    toast(t('base.updated'));
+  } catch (err) {
+    status.textContent = tErr(err);
+    status.classList.add('error');
+    button.disabled = false;
+  }
 }
 
 /**
@@ -299,6 +329,7 @@ async function start() {
     $('.menu-toggle').setAttribute('aria-expanded', String(open));
   });
   await render();
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !model.readOnly()) void renderBanner(); });
   if ('serviceWorker' in navigator && window.isSecureContext) {
     navigator.serviceWorker.register(url('sw.js'), { scope: BASE_PATH }).catch(() => {});
   }
