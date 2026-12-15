@@ -109,6 +109,18 @@ export async function setUsername(name) {
   await commit([metaOp()]);
 }
 
+/** The name of the base: shown by Cadence for its recognition index, title of the published base. Stored in the base itself. */
+export async function setBaseName(name) {
+  S.meta.base_name = String(name || '').trim();
+  await commit([metaOp()]);
+}
+
+/** The identifier of the base's Cadence index (see validIndexId, export.js). Stored in the base itself. */
+export async function setIndexId(id) {
+  S.meta.index_id = String(id || '').trim();
+  await commit([metaOp()]);
+}
+
 /** Tempo of tunes without Q:, in quarter notes per minute. */
 export const DEFAULT_TEMPO = 180;
 export const defaultTempo = () => S.meta?.default_tempo || DEFAULT_TEMPO;

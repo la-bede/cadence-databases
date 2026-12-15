@@ -92,7 +92,7 @@ export async function loadPublished(root = dataUrl()) {
 // ---------------------------------------------------------------- what is published
 
 /** The only settings that leave the browser: no id, no token, nothing pending. */
-const PUBLIC_META = ['counters', 'removed_types', 'username', 'default_tempo', 'tempo_180', 'track_labels', 'album_titles', 'created'];
+const PUBLIC_META = ['counters', 'removed_types', 'username', 'base_name', 'index_id', 'default_tempo', 'tempo_180', 'track_labels', 'album_titles', 'created'];
 
 /** « Ma base » as published: the backup format, without anything personal. */
 export function publicBackup() {
@@ -111,8 +111,8 @@ function backupText(b) {
   return '{\n' + [...head, ...lists].join(',\n') + '\n}\n';
 }
 
-/** The name of the published base, in its files: « Base La Bède — cadence-databases », or its repository's. */
-const publishedTitle = () => `${!publishRepo() || publishesLabede() ? 'Base La Bède' : publishRepo()} — cadence-databases`;
+/** The name of the published base, in its files: the name of the base (Préférences), else its repository's. */
+const publishedTitle = () => `${model.S.meta?.base_name || publishRepo() || 'cadence-databases'} — cadence-databases`;
 
 /** The data repository's licence: the ODbL notice recommended by Open Data Commons (full texts linked). */
 const licenseText = () => `${publishedTitle()}
@@ -134,7 +134,8 @@ dans le domaine public. Retrait sur demande.
 function readmeText(b) {
   const active = b.tunes.filter((x) => x.status === 'active').length;
   const settings = b.settings.filter((s) => b.tunes.find((x) => x.tune_id === s.tune_id)?.status === 'active').length;
-  const labede = !publishRepo() || publishesLabede();
+  // the base the site shows to every visitor: say where to find it
+  const labede = publishesLabede();
   const index = (labede ? DEFAULT_DATA_URL : pagesUrl(publishRepo())) + INDEX_FILE;
   return `# ${publishedTitle()}
 
@@ -267,7 +268,7 @@ export async function publishedNow() {
       if (e.status === 404) return { base: null, live: true };
       // offline, expired token…: the copy served by GitHub Pages
     }
-    if (!publishesLabede()) return { base: await loadPublished(pagesUrl(publishRepo())), live: false };
+    return { base: await loadPublished(pagesUrl(publishRepo())), live: false };
   }
   return { base: await loadPublished(), live: false };
 }
@@ -299,6 +300,8 @@ export function changeSummary(before, after) {
 export async function publish() {
   const token = model.S.meta?.github_token;
   if (!canPublish()) throw new Error('err.ghNoToken');
+  // a published index needs its own identifier: two indexes with the same one cannot be installed together in Cadence
+  if (!model.S.meta?.index_id) throw new Error('err.noIndexId');
   const ref = await gh(token, `/git/ref/heads/${BRANCH}`);
   const head = ref.object.sha;
   let current = null;

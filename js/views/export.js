@@ -2,7 +2,7 @@
 import * as model from '../model.js';
 import { t, tErr, getLang } from '../i18n.js';
 import { html, $, $$, download, toast, shortDate, copyText } from '../util.js';
-import { REPO, markPublished, hasUnpublished, publishedIndexUrl, newerPublished, publishedNow, publishRepo, publishesLabede, canPublish } from '../public-data.js';
+import { REPO, markPublished, hasUnpublished, publishedIndexUrl, newerPublished, publishedNow, publishRepo, canPublish } from '../public-data.js';
 import { downloadBackup } from '../components.js';
 import { publishFrom, pubVars } from '../app.js';
 import { exportFiles, exportZip, cadenceIndex } from '../export.js';
@@ -80,7 +80,7 @@ export default function exportView(main, params, ctx) {
     </section>
 
     ${maintainer ? html`<section class="panel" id="publish">
-      <h2>4. ${publishesLabede() ? t('pub.title') : t('pub.titleOther')}</h2>
+      <h2>4. ${t('pub.title')}</h2>
       <p class="muted">${t('pub.intro', pv)} <a href="https://github.com/${publishRepo()}" target="_blank" rel="noopener">${publishRepo()}</a>.</p>
       <p class="dim" id="pub-status"></p>
       <div class="actions"><button type="button" class="btn primary" id="pub-go">${t('pub.button')}</button></div>
@@ -95,6 +95,11 @@ export default function exportView(main, params, ctx) {
     if (newer) {
       $('#pub-go').hidden = true;
       $('#pub-status').textContent = t('pub.blocked', pubVars({ date: shortDate(newer.exported, getLang()), time: String(newer.exported).slice(11, 16) }));
+      return;
+    }
+    if (!model.S.meta.index_id) {
+      $('#pub-go').hidden = true;
+      $('#pub-status').innerHTML = html`${t('err.noIndexId')} <a href="preferences#p-indexid">${t('prefs.title')}</a>`.toString();
       return;
     }
     const at = model.S.meta.published_at;

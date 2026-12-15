@@ -5,7 +5,7 @@ import * as model from './model.js';
 import { t, tErr, getLang, setLang, LANGS } from './i18n.js';
 import { html, $, toast, shortDate, copyText } from './util.js';
 import { BASE_PATH, url } from './paths.js';
-import { chosenBase, chooseBase, loadPublished, hasUnpublished, publish, publishedIndexUrl, newerPublished, markPublished, REPO, publishRepo, publishesLabede, canPublish } from './public-data.js';
+import { chosenBase, chooseBase, loadPublished, hasUnpublished, publish, publishedIndexUrl, newerPublished, markPublished, publishRepo, canPublish } from './public-data.js';
 import { downloadBackup } from './components.js';
 
 export { url };
@@ -183,9 +183,9 @@ export async function render() {
 }
 
 /** The line under the header: which base is shown, and what is not published yet. */
-/** The published base in the messages: « la Base La Bède », or « la base du dépôt owner/name » (name, Name). */
+/** The published base in the messages: « la base du dépôt owner/name » (name, Name). */
 export function pubVars(extra = {}) {
-  const name = !publishRepo() || publishesLabede() ? t('pub.nameLabede') : t('pub.nameRepo', { repo: publishRepo() });
+  const name = t('pub.nameRepo', { repo: publishRepo() });
   return { name, Name: name[0].toUpperCase() + name.slice(1), repo: publishRepo(), ...extra };
 }
 
@@ -330,8 +330,6 @@ async function start() {
       return;
     }
   }
-  // a device that published before the repository could be chosen: its token is that of Base La Bède
-  if (!model.readOnly() && model.S.meta?.github_token && model.S.meta.github_repo === undefined) await model.setMetaValue('github_repo', REPO);
   document.documentElement.classList.toggle('read-only', model.readOnly());
   document.addEventListener('click', onClick);
   window.addEventListener('popstate', render);

@@ -6,7 +6,8 @@ import { THEMES, applyTheme, getTheme } from '../app.js';
 import { spotifyRedirectUri } from '../import-recordings.js';
 import { OTHER_TYPE } from '../types.js';
 import { downloadBackup } from '../components.js';
-import { REPO, cleanRepo, forgetPublished } from '../public-data.js';
+import { cleanRepo, forgetPublished } from '../public-data.js';
+import { validIndexId } from '../export.js';
 
 export default function preferences(main, params, ctx) {
   ctx.setTitle(t('prefs.title'));
@@ -18,6 +19,12 @@ export default function preferences(main, params, ctx) {
     <form id="pf">
       <label for="p-user">${t('prefs.username')}</label>
       <input type="text" id="p-user" name="username" value="${m.username}" maxlength="80" autocomplete="nickname">
+      <label for="p-basename">${t('prefs.baseName')}</label>
+      <input type="text" id="p-basename" name="basename" value="${m.base_name || ''}" maxlength="60" placeholder="cadence-databases" autocomplete="off">
+      <p class="help">${t('prefs.baseNameHelp')}</p>
+      <label for="p-indexid">${t('prefs.indexId')}</label>
+      <input type="text" id="p-indexid" name="indexid" value="${m.index_id || ''}" maxlength="40" placeholder="cadence-databases" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <p class="help">${t('prefs.indexIdHelp')}</p>
       <div class="field-row">
         <div><label for="p-lang">${t('prefs.lang')}</label>
           <select id="p-lang" name="lang">${LANGS.map((l) => html`<option value="${l}" ${l === getLang() ? 'selected' : ''}>${l === 'fr' ? 'Français' : 'English'}</option>`)}</select></div>
@@ -42,8 +49,8 @@ export default function preferences(main, params, ctx) {
       <input type="password" id="p-github" name="github" value="${m.github_token || ''}" autocomplete="off" style="width:100%">
       <p class="help">${t('prefs.githubHelp')}</p>
       <label for="p-repo">${t('prefs.githubRepo')}</label>
-      <input type="text" id="p-repo" name="github_repo" value="${m.github_repo || ''}" placeholder="${REPO}" autocomplete="off" autocapitalize="off" spellcheck="false" style="width:100%">
-      <p class="help">${t('prefs.githubRepoHelp', { repo: REPO })}</p></div>` : ''}
+      <input type="text" id="p-repo" name="github_repo" value="${m.github_repo || ''}" placeholder="prenom/cadence-databases-data" autocomplete="off" autocapitalize="off" spellcheck="false" style="width:100%">
+      <p class="help">${t('prefs.githubRepoHelp')}</p></div>` : ''}
       <div class="actions"><button class="btn primary" type="submit">${t('prefs.save')}</button></div>
     </form>
 
@@ -87,7 +94,12 @@ export default function preferences(main, params, ctx) {
   $('#pf').addEventListener('submit', async (e) => {
     e.preventDefault();
     const f = e.target;
+    const indexId = f.indexid.value.trim();
+    if (indexId && !validIndexId(indexId)) { toast(t('prefs.indexIdBad')); f.indexid.focus(); return; }
+    if (indexId !== (m.index_id || '') && m.index_id && !confirm(t('prefs.indexIdChange'))) return;
     await model.setUsername(f.username.value);
+    await model.setIndexId(indexId);
+    await model.setBaseName(f.basename.value);
     await model.setMetaValue('discogs_token', f.discogs.value.trim());
     await model.setMetaValue('spotify_client_id', f.spotify.value.trim());
     if (f.github) {
