@@ -127,7 +127,10 @@ td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: now
 .tune-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; margin: 8px 0 6px; }
 .tune-head h1 { margin: 0; font-size: 1.5rem; overflow-wrap: anywhere; }
 .btn svg { width: 14px; height: 14px; fill: currentColor; flex: none; }
-#manage-toggle { margin-left: auto; align-self: center; }
+/* its text on the baseline of the title (the pencil would otherwise give the button its baseline) */
+/* lowered so, it would push the tabs 5 px down: its margin takes them back */
+#manage-toggle { margin-left: auto; align-self: baseline; margin-bottom: -5px; }
+#manage-toggle .label { align-self: baseline; }
 .add-setting { display: inline-block; margin-top: 16px; }
 .aka-line { color: var(--dim); font-size: 0.9rem; margin: 0; }
 @media (max-width: 760px) {
@@ -135,7 +138,7 @@ td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: now
   .tune-head { display: grid; grid-template-columns: 1fr auto; gap: 0 10px; margin-top: 6px; }
   .tune-head h1 { font-size: 1.35rem; }
   .tune-head .tune-meta { grid-row: 2; grid-column: 1 / -1; }
-  #manage-toggle { align-self: start; }
+  #manage-toggle { align-self: start; margin-bottom: 0; }
   #manage-toggle .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 }
 .tune-meta { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--muted); font-size: 0.95rem; align-items: center; }
