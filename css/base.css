@@ -212,6 +212,21 @@ td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: now
 .manage-end details { flex: 1 1 260px; }
 .manage-end summary { cursor: pointer; color: var(--muted); padding: 2px 0; }
 
+/* ---------- help of the tracklist sources (new recording) ---------- */
+.src-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 2px; align-items: center; }
+.src-chips .label { color: var(--dim); font-size: 0.86rem; margin-right: 2px; }
+.chip { font: inherit; font-size: 0.84rem; padding: 3px 10px; min-height: 30px; border-radius: 99px; border: 1px solid var(--border); background: var(--elevated); color: var(--muted); cursor: pointer; }
+.chip:hover { border-color: var(--dim); color: var(--text); }
+.chip[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); background: var(--highlight); }
+.src-notice { font-size: 0.92rem; }
+.src-notice h3 { margin: 0 0 4px; font-size: 0.98rem; }
+.src-notice ol { margin: 4px 0 2px; padding-left: 20px; }
+.src-notice li { margin: 2px 0; }
+.src-notice p { margin: 2px 0; }
+.src-notice .help { margin-top: 6px; }
+.src-notice.detected { border-left: 3px solid var(--accent); }
+.src-detected { margin: 0 0 4px; }
+
 .comments { margin-top: 26px; border-top: 2px solid var(--border); }
 .comment { border-bottom: 1px solid var(--border); padding: 10px 6px; scroll-margin-top: 64px; }
 .comment .c-meta { color: var(--dim); font-size: 0.86rem; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }

@@ -40,8 +40,12 @@ export function cleanTrackLine(line) {
   return s.trim();
 }
 
-/** Pasted text: plain tracklist (one track per line) or the JSON produced by the Bandcamp bookmarklet. */
-export function parsePasted(text) {
+/**
+ * Pasted text: plain tracklist (one track per line) or the JSON produced by the Bandcamp bookmarklet.
+ * `url`: the address in the URL field, if any. A violoneux.fr page there (or « transmis par » in the
+ * text) means a list copied from violoneux.fr: « Title — Dance — transmis par … », one tune per line.
+ */
+export function parsePasted(text, { url = '' } = {}) {
   const s = String(text ?? '').trim();
   if (s.startsWith('{')) {
     try {
@@ -50,9 +54,14 @@ export function parsePasted(text) {
       return { artist: o.artist || artist, title: o.title || title, source_url: o.url || '', tracks: tracksFromTitles(o.tracks || []) };
     } catch { /* plain text */ }
   }
-  const lines = s.split(/\r?\n/).map(cleanTrackLine).filter((l) => l && !NOISE.test(l));
-  return { artist: '', title: '', source_url: '', tracks: tracksFromTitles(lines) };
+  const src = detectSource(url);
+  const fromVioloneux = src?.source === 'violoneux' || /\btransmis par\b/i.test(s);
+  const lines = s.split(/\r?\n/).map((l) => cleanTrackLine(fromVioloneux ? violoneuxTitle(l) : l)).filter((l) => l && !NOISE.test(l));
+  return { artist: '', title: '', source_url: src?.source === 'violoneux' ? src.url : '', tracks: tracksFromTitles(lines) };
 }
+
+/** violoneux.fr: « Title — Dance — transmis par … » → « Title » (the dash there is no set separator). */
+export const violoneuxTitle = (line) => String(line ?? '').split(/\s+—\s+/)[0].replace(/\s+/g, ' ').trim();
 
 function splitOgTitle(og) {
   const i = og.lastIndexOf(', by ');
@@ -228,7 +237,7 @@ export function parseVioloneux(htmlText, url) {
     for (const li of el.children) {
       li.querySelectorAll('br').forEach((b) => b.replaceWith('\n'));
       // "Title — Dance — transmis par …", one tune per line
-      titles.push(li.textContent.split('\n').map((l) => l.split(/\s+—\s+/)[0].replace(/\s+/g, ' ').trim()).filter(Boolean));
+      titles.push(li.textContent.split('\n').map(violoneuxTitle).filter(Boolean));
     }
   }
   return {

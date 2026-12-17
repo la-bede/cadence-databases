@@ -183,6 +183,17 @@ test('parsePasted text & bookmarklet JSON', () => {
   eq([b.title, b.artist, b.tracks[0].tunes.length], ['Sur le vif', 'Duo Artense', 2]);
 });
 
+test('parsePasted: list copied from violoneux.fr', () => {
+  const titles = (a) => a.tracks.map((t) => t.tunes.map((x) => x.title));
+  const copied = 'Bourrée à Chapon  —  transmis par Z\nB — Valse\nC / D — Bourrées';
+  // the dash is no set separator there: only the title before it is kept
+  eq(titles(parsePasted(copied)), [['Bourrée à Chapon'], ['B'], ['C', 'D']]);
+  const v = parsePasted('A — Valse\nE — Mazurka', { url: 'https://www.violoneux.fr/wiki/Album_-_X' });
+  eq([titles(v), v.source_url], [[['A'], ['E']], 'http://www.violoneux.fr/wiki/Album_-_X']);
+  // elsewhere, a spaced dash still splits a set
+  eq(titles(parsePasted('A — B')), [['A', 'B']]);
+});
+
 test('parseBandcampAlbum', () => {
   const htmlText = `<html><head><meta property="og:title" content="Duo Artense &quot;Sur le vif&quot;, by Basile Brémaud"></head><body>
     <div id="name-section"><h2 class="trackTitle">Duo Artense "Sur le vif"</h2><h3>by <span><a href="#">Basile Brémaud</a></span></h3></div>

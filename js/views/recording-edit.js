@@ -1,11 +1,34 @@
 // cadence-databases — AGPL-3.0-or-later
 // /recordings/new and /recordings/:rid/edit — manual tracklist entry, or import (Bandcamp,
-// Discogs, Deezer, Spotify, pasted text), always through the same editable preview.
+// Discogs, Deezer, Spotify, violoneux.fr, pasted text), always through the same editable preview;
+// with, under the address field, the help of each source (that of the address typed, as soon as it is recognised).
 import * as model from '../model.js';
 import { t, tErr } from '../i18n.js';
-import { html, $, $$, toast } from '../util.js';
-import { importFromUrl, parsePasted, splitSet, BANDCAMP_BOOKMARKLET } from '../import-recordings.js';
+import { html, raw, $, $$, toast } from '../util.js';
+import { importFromUrl, parsePasted, splitSet, detectSource, hasProxy, BANDCAMP_BOOKMARKLET } from '../import-recordings.js';
 import notFound from './not-found.js';
+
+const SOURCES = { bandcamp: 'Bandcamp', deezer: 'Deezer', spotify: 'Spotify', discogs: 'Discogs', violoneux: 'violoneux.fr', text: null };
+const has = (key) => t(key) !== key;
+
+/**
+ * How to import from one source, here: online (GitHub Pages) or locally (serve.py, whose proxy reads
+ * Bandcamp, violoneux.fr and the Spotify embed page). Keys src.<id>.*, the first one defined wins.
+ */
+function sourceHelp(id, local, detected) {
+  const k = (x) => `src.${id}.${x}`;
+  const first = (...keys) => keys.find(has);
+  const accepts = t(first(...(local ? [k('acceptsLocal')] : []), k('accepts')));
+  const steps = t(first(k(local ? 'local' : 'online'), k('steps'), 'src.direct')).split('\n')
+    .map((line) => raw(html`${line}`.toString()
+      .replace('{bookmarklet}', html`<a href="${BANDCAMP_BOOKMARKLET}" class="btn small" id="bm">→ cadence-databases : Bandcamp</a>`.toString())
+      .replace('{prefs}', html`<a href="preferences">${t('nav.prefs')}</a>`.toString())));
+  const notes = [k(local ? 'localNote' : 'onlineNote'), k('note')].filter(has);
+  return html`${detected ? html`<p class="dim src-detected">${t('src.detected')}</p>` : ''}
+    <h3>${SOURCES[id] || t('src.text')} <span class="dim">— ${accepts}</span></h3>
+    ${steps.length > 1 ? html`<ol>${steps.map((x) => html`<li>${x}</li>`)}</ol>` : html`<p>${steps[0]}</p>`}
+    ${notes.map((n) => html`<p class="help">${t(n)}</p>`)}`.toString();
+}
 
 export default function recordingEdit(main, params, ctx) {
   const existing = params.rid ? model.getRecording(params.rid) : null;
@@ -27,12 +50,14 @@ export default function recordingEdit(main, params, ctx) {
         <input type="url" name="url" placeholder="${t('rec.url')}" aria-label="${t('rec.url')}">
         <button class="btn" type="submit">${t('rec.fetch')}</button>
       </form>
+      <div class="src-chips"><span class="label">${t('src.help')}</span>${Object.keys(SOURCES).map((id) => html`
+        <button type="button" class="chip" data-src="${id}" aria-pressed="false" aria-controls="src-help">${SOURCES[id] || t('src.text')}</button>`)}</div>
+      <div class="notice src-notice" id="src-help" hidden></div>
       <p class="help" id="url-status" role="status"></p>
       <div id="choices"></div>
       <label for="paste">${t('rec.paste')}</label>
       <textarea id="paste" rows="5"></textarea>
       <div class="actions"><button type="button" class="btn small" id="paste-apply">${t('rec.pasteApply')}</button></div>
-      <p class="help">${t('rec.bookmarklet')} <a href="${BANDCAMP_BOOKMARKLET}" id="bm">→ cadence-databases : Bandcamp</a></p>
     </details>
 
     <form id="rec-form" novalidate>
@@ -58,7 +83,6 @@ export default function recordingEdit(main, params, ctx) {
       </div>
     </form>`.toString();
 
-  $('#bm').addEventListener('click', (e) => e.preventDefault());
   const form = $('#rec-form');
 
   function fillHeader() {
@@ -148,6 +172,33 @@ export default function recordingEdit(main, params, ctx) {
     drawTracks();
   });
 
+  // ------------------------------------------------ help of the sources
+  // shown: the source picked with a chip ('' : closed on purpose), else that of the address typed
+  let picked = null;
+  let local = false;
+  const detectedSource = () => detectSource($('#url-form').url.value)?.source || null;
+  function drawHelp() {
+    const detected = detectedSource();
+    const id = picked ?? detected;
+    for (const c of $$('.src-chips .chip')) c.setAttribute('aria-pressed', String(c.dataset.src === id));
+    const box = $('#src-help');
+    box.hidden = !id;
+    const auto = !!id && id === detected && picked === null;
+    box.classList.toggle('detected', auto);
+    if (id) box.innerHTML = sourceHelp(id, local, auto);
+  }
+  $('.src-chips').addEventListener('click', (e) => {
+    const c = e.target.closest('.chip');
+    if (!c) return;
+    const shown = picked ?? detectedSource();
+    picked = shown === c.dataset.src ? '' : c.dataset.src;
+    drawHelp();
+  });
+  $('#url-form').url.addEventListener('input', () => { picked = null; drawHelp(); });
+  // the bookmarklet is to be dragged to the bookmarks, not followed
+  $('#src-help').addEventListener('click', (e) => { if (e.target.closest('#bm')) e.preventDefault(); });
+  hasProxy().then((p) => { local = p; drawHelp(); });
+
   // ------------------------------------------------ imports
   function applyAlbum(a) {
     if (a.artist) state.artist = a.artist;
@@ -182,7 +233,7 @@ export default function recordingEdit(main, params, ctx) {
   }
   $('#url-form').addEventListener('submit', (e) => { e.preventDefault(); if (e.target.url.value.trim()) fetchUrl(e.target.url.value.trim()); });
   $('#paste-apply').addEventListener('click', () => {
-    const a = parsePasted($('#paste').value);
+    const a = parsePasted($('#paste').value, { url: $('#url-form').url.value });
     if (!a.tracks.length) { status(t('err.nothing'), true); return; }
     applyAlbum(a);
     status(t('rec.loaded'));
@@ -203,5 +254,5 @@ export default function recordingEdit(main, params, ctx) {
   fillHeader();
   drawTracks();
   const pre = new URLSearchParams(location.search).get('url');
-  if (pre) { $('#url-form').url.value = pre; fetchUrl(pre); }
+  if (pre) { $('#url-form').url.value = pre; drawHelp(); fetchUrl(pre); }
 }

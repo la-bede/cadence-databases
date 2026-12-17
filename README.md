@@ -46,7 +46,7 @@ Sur l'accueil, sous la barre de recherche, appuyez sur **Écouter** : jouez ou f
 ### Relier vos tunes aux enregistrements
 
 - **Recordings** : une page par album, par artiste, et la liste des enregistrements de chaque tune.
-- **Ajouter un recording** : à la main, ou en important sa tracklist (Bandcamp, Deezer, Spotify, Discogs, violoneux.fr, ou texte collé), puis en découpant les suites (`/`, ` - `, ` – `, ` — `, ` + `) avec un aperçu modifiable.
+- **Ajouter un recording** : à la main, ou en important sa tracklist (Bandcamp, Deezer, Spotify, Discogs, violoneux.fr, ou texte collé : la page donne la marche à suivre de chaque source, celle de l'adresse collée dès qu'elle est reconnue), puis en découpant les suites (`/`, ` - `, ` – `, ` — `, ` + `) avec un aperçu modifiable.
 - **Associer une plage à un tune** : à la main, ou proposé puis validé lors de l'import d'un recueil. Le titre de la plage devient alors un titre alternatif du tune (sauf les rangs de suite, « (2/4) »).
 
 ### Importer un recueil ABC
