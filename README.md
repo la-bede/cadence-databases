@@ -61,10 +61,9 @@ Sur l'accueil, sous la barre de recherche, appuyez sur **Écouter** : jouez ou f
 
 ### Exporter et partager
 
-La page **Exporter** propose trois fichiers :
+La page **Exporter** propose deux fichiers :
 
 - **Sauvegarde complète** : toute la base en un seul fichier JSON, à restaurer sur un autre appareil ou après une perte de données (voir [*Vos données*](#vos-données)).
-- **Export zip** au format de [TheSession-data](https://github.com/adactio/TheSession-data) : `tunes`, `aliases`, `recordings`, en JSON et CSV, plus des fichiers complémentaires (commentaires, artistes, compositeurs, albums, types, tunes supprimés ou fusionnés). Ce zip peut être réimporté.
 - **Index pour Cadence**, avec le nom et l'identifiant de la base (Préférences) : un fichier au [format de reconnaissance de Cadence](https://github.com/Batpapa/Cadence/blob/main/docs/recognition-index-format.md), à ajouter dans les réglages de l'analyseur de l'application Cadence pour y reconnaître vos tunes.
 
 ### Préférences
@@ -117,7 +116,7 @@ Tant que Ma base n'est pas à jour, l'appareil ne peut pas publier : une publica
 
 ### Ce qui est publié
 
-- Toute la base (tunes, settings, commentaires, recordings, artistes, compositeurs, types), au format de sauvegarde de l'application, plus les mêmes fichiers que l'export zip (TheSession-data) et l'index pour Cadence. Un README et la licence, au nom du dépôt, accompagnent les données.
+- Toute la base (tunes, settings, commentaires, recordings, artistes, compositeurs, types), au format de sauvegarde de l'application, et l'index pour Cadence. Un README et la licence, au nom du dépôt, accompagnent les données.
 - Rien de personnel : ni l'identifiant du navigateur, ni les jetons, ni les albums en attente, ni les réglages Spotify.
 
 ## Pour les développeurs
@@ -145,9 +144,9 @@ Avec `python serve.py` lancé :
 
 ### Publication : fonctionnement
 
-- Code : `js/public-data.js`. Fichiers écrits : `cadence-databases.json` (base complète, format sauvegarde, lue par l'application), `cadence-index.json`, `json/`, `csv/`, `extra/` (TheSession-data), `README.md`, `LICENSE` (ODbL), `.nojekyll`.
+- Code : `js/public-data.js`. Fichiers écrits : `cadence-databases.json` (base complète, format sauvegarde, lue par l'application), `cadence-index.json`, `README.md`, `LICENSE` (ODbL), `.nojekyll`.
 - Les données personnelles sont exclues par une liste blanche (`PUBLIC_META`).
-- L'application lit `cadence-databases.json` et non le format TheSession-data, qui ne restitue pas tout (les compteurs de numéros, par exemple).
+- Les dossiers `json/`, `csv/` et `extra/` (format TheSession-data) des publications précédentes ne sont plus écrits : la publication suivante les retire du dépôt (`OBSOLETE`).
 - Publication : API Git Data de GitHub (un commit pour tous les fichiers). Le dépôt de publication est un réglage de chaque appareil (`meta.github_repo`).
 - Mise à jour entre appareils : la date de la base publiée, lue en direct dans le dépôt (toutes les 5 minutes au plus, et au retour dans l'application), est comparée à celle de la dernière publication ou du dernier chargement de l'appareil (`newerPublished`). Si elle diffère, le bandeau propose la mise à jour et la publication est refusée.
 - En Base La Bède, `model.readOnly()` est vrai : les éléments `.edit-only` sont masqués et toute écriture est refusée (`err.readOnly`).
@@ -176,4 +175,4 @@ Le script prend la dernière version de Cadence, réapplique le patch (il s'arr�
 
 ### Licence
 
-[AGPL-3.0](LICENSE). Bibliothèques embarquées, dans `vendor/` : [abcjs](https://abcjs.net) 6.7.3 (MIT), [fflate](https://github.com/101arrowz/fflate) 0.8 (MIT), et le widget de reconnaissance de [Cadence](https://github.com/Batpapa/Cadence) (AGPL-3.0), version modifiée (voir plus haut).
+[AGPL-3.0](LICENSE). Bibliothèques embarquées, dans `vendor/` : [abcjs](https://abcjs.net) 6.7.3 (MIT), et le widget de reconnaissance de [Cadence](https://github.com/Batpapa/Cadence) (AGPL-3.0), version modifiée (voir plus haut).

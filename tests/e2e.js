@@ -2,7 +2,7 @@
 import * as model from '../js/model.js';
 import { clearAll } from '../js/db.js';
 import { publicBackup, markPublished, contentHash } from '../js/public-data.js';
-import { cadenceIndex, exportFiles, exportZip, backupFromZip } from '../js/export.js';
+import { cadenceIndex } from '../js/export.js';
 
 const frame = document.getElementById('app');
 const out = document.getElementById('out');
@@ -257,36 +257,15 @@ async function run() {
   check(rows.length === 5, `summary lists every setting (${rows.length})`);
   check(rows.some((r) => /Filles de Montpellier, Les/.test(r.textContent)), 'summary moves the article to the end');
 
-  // ---------------------------------------------------------------- export format
+  // ---------------------------------------------------------------- Cadence index
   await model.init();
-  const files = exportFiles();
-  check(files['csv/tunes.csv'].startsWith('tune_id,setting_id,name,type,meter,mode,abc,date,username,composer\n'), 'tunes.csv header');
-  check(files['csv/aliases.csv'].startsWith('tune_id,alias,name\n'), 'aliases.csv header');
-  check(files['csv/recordings.csv'].startsWith('id,artist,recording,track,number,tune,tune_id\n'), 'recordings.csv header');
-  const tj = JSON.parse(files['json/tunes.json']);
-  check(tj.every((r) => Object.values(r).every((v) => typeof v === 'string')), 'tunes.json values are all strings');
-  check(tj.some((r) => r.mode === 'Gmajor' && r.abc.includes('\r\n')), 'mode "Gmajor" and CRLF line breaks in abc');
-  check(!tj.some((r) => r.tune_id === '3'), 'deleted tune not exported');
-  const rj = JSON.parse(files['json/recordings.json']);
-  check(rj.length === 4 && rj[0].tune_id === '1' && rj[1].tune_id === '', 'recordings.json: paired tune_id / empty when unpaired');
-  const tomb = JSON.parse(files['extra/json/tombstones.json']);
-  check(tomb.some((x) => x.tune_id === '2' && x.status === 'merged' && x.merged_into === '1') && tomb.some((x) => x.tune_id === '3' && x.status === 'gone'), 'tombstones: merged & gone');
-  check(JSON.parse(files['extra/json/comments.json']).length === 1, 'comments exported in extra/');
-
   const ci = cadenceIndex();
   check(ci.settings[1].tune_id === '1' && ci.settings[1].mode === 'Gmajor' && ci.aliases[1][0] === 'Lo rossinhòl' && !ci.aliases[2] && !ci.aliases[3], 'Cadence index: active tunes only, main title first');
 
   // ---------------------------------------------------------------- backup round trip
-  const before = JSON.stringify(exportFiles());
-  const backup = JSON.parse(JSON.stringify(model.backupObject()));
-  await model.restoreBackup(backup);
-  check(JSON.stringify(exportFiles()) === before, 'full backup → restore: identical export');
-  const zip = new Uint8Array(await exportZip({ extra: true }).arrayBuffer());
-  await model.restoreBackup(backupFromZip(zip));
-  const after = exportFiles();
-  check(after['json/tunes.json'] === JSON.parse(before)['json/tunes.json'], 'zip export → re-import: identical tunes.json');
-  check(after['json/aliases.json'] === JSON.parse(before)['json/aliases.json'], 'zip export → re-import: identical aliases.json');
-  check(after['json/recordings.json'] === JSON.parse(before)['json/recordings.json'], 'zip export → re-import: identical recordings.json');
+  const before = await contentHash(publicBackup());
+  await model.restoreBackup(JSON.parse(JSON.stringify(model.backupObject())));
+  check(await contentHash(publicBackup()) === before, 'full backup → restore: identical base');
   check(model.S.meta.counters.tune === 7, 'counters restored (deleted ids never reused)');
 
   // ---------------------------------------------------------------- unpublished changes: check, undo, bring back

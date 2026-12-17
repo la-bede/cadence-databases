@@ -6,10 +6,10 @@
 //     repository (publish). Hiding the editing controls is a convenience: the write access to the
 //     repository is the real protection.
 // Published files: cadence-databases.json (complete, read by the site), cadence-index.json
-// (recognition index for Cadence), json/ csv/ extra/ (TheSession-data format, for reuse).
+// (recognition index for Cadence), README.md, LICENSE.
 import * as model from './model.js';
 import { canon } from './changes.js';
-import { exportFiles, cadenceIndex } from './export.js';
+import { cadenceIndex } from './export.js';
 import { stamp } from './util.js';
 
 /** The repository of Base La Bède, read by every visitor. */
@@ -148,7 +148,6 @@ ${labede ? '**Consulter / browse:** sur le site, en bas de page, choisir « Base
 
 - \`${DATA_FILE}\` : la base complète (format de sauvegarde de cadence-databases), lue par le site / the complete base, read by the site.
 - \`cadence-index.json\` : index de reconnaissance pour l'app [Cadence](https://batpapa.github.io/Cadence/) (Analyseur › roue dentée, « Réglages de l’analyseur » › Index de reconnaissance › Ajouter cette adresse : \`${index}\`) / recognition index for the Cadence app.
-- \`json/\`, \`csv/\` : format [TheSession-data](https://github.com/adactio/TheSession-data) (\`tunes\`, \`aliases\`, \`recordings\`) ; \`extra/\` : commentaires, artistes, compositeurs, albums, types, tunes supprimés ou fusionnés / comments, artists, composers, albums, types, deleted or merged tunes.
 
 Les numéros de tunes et de settings ne changent jamais / tune and setting ids never change.
 
@@ -168,9 +167,11 @@ export function publicFiles(b = publicBackup()) {
     '.nojekyll': '\n',
     [DATA_FILE]: backupText(b),
     [INDEX_FILE]: JSON.stringify(cadenceIndex(), null, 1) + '\n',
-    ...exportFiles(),
   };
 }
+
+/** Files earlier publications wrote and none writes any more (the TheSession-data format): removed by the next one. */
+const OBSOLETE = /^(json|csv|extra)\//;
 
 /** A fingerprint of what would be published (its date left out): tells whether anything is unpublished. */
 export async function contentHash(b = publicBackup()) {
@@ -317,15 +318,24 @@ export async function publish() {
 
   const b = { ...publicBackup(), exported: stamp() };
   const hash = await contentHash(b);
-  // the same content, but for its date: no commit
-  if (current && (await contentHash(current)) === hash) { await markPublished(current, hash); return { unchanged: true }; }
   const commit = await gh(token, `/git/commits/${head}`);
+  const old = (await gh(token, `/git/trees/${commit.tree.sha}?recursive=1`)).tree
+    .filter((e) => e.type === 'blob' && OBSOLETE.test(e.path)).map((e) => e.path);
+  const same = current && (await contentHash(current)) === hash;
+  // the same content, but for its date, and nothing to remove: no commit
+  if (same && !old.length) { await markPublished(current, hash); return { unchanged: true }; }
   const tree = await gh(token, '/git/trees', {
     method: 'POST',
-    body: { base_tree: commit.tree.sha, tree: Object.entries(publicFiles(b)).map(([path, content]) => ({ path, mode: '100644', type: 'blob', content })) },
+    body: {
+      base_tree: commit.tree.sha,
+      tree: [
+        ...Object.entries(publicFiles(b)).map(([path, content]) => ({ path, mode: '100644', type: 'blob', content })),
+        ...old.map((path) => ({ path, mode: '100644', type: 'blob', sha: null })), // sha null: deleted
+      ],
+    },
   });
   if (tree.sha === commit.tree.sha) { await markPublished(current || b, hash); return { unchanged: true }; }
-  const message = changeSummary(current, b);
+  const message = same ? 'Publication — fichiers au format TheSession-data retirés' : changeSummary(current, b);
   const created = await gh(token, '/git/commits', { method: 'POST', body: { message, tree: tree.sha, parents: [head] } });
   await gh(token, `/git/refs/heads/${BRANCH}`, { method: 'PATCH', body: { sha: created.sha } });
   await markPublished(b, hash);

@@ -325,14 +325,10 @@ const fr = {
   'imp.done': '{n} {n|setting importé|settings importés}.',
 
   'exp.title': 'Exporter',
-  'exp.intro': 'Pour les outils qui lisent les données de thesession.org : aliases, recordings et tunes, en JSON et en CSV, au format TheSession-data.',
-  'exp.zip': 'Télécharger l’export complet (.zip)',
-  'exp.withExtra': 'Inclure les fichiers complémentaires (dossier extra/ : commentaires, artistes, métadonnées des albums, types, tunes supprimés ou fusionnés)',
-  'exp.files': 'Fichiers séparés',
   'exp.backupTitle': 'Sauvegarde complète',
   'exp.backupIntro': 'Pour sauvegarder votre travail, ou le transférer du PC au smartphone. Un seul fichier JSON contient toute la base.',
   'exp.backup': 'Télécharger la sauvegarde',
-  'exp.restore': 'Choisir une sauvegarde (.json) ou un export (.zip)',
+  'exp.restore': 'Choisir une sauvegarde (.json)',
   'exp.restoreConfirm': 'La restauration remplace TOUTE la base actuelle. Continuer ?',
   'exp.restored': 'Base restaurée.',
 
@@ -449,12 +445,11 @@ const fr = {
   'imp.bookEffect': 'S’ajoute à votre base.',
   'imp.restoreTitle': 'Restaurer une base complète',
   'imp.restoreEffect': 'Remplace toute votre base.',
-  'imp.restoreIntro': 'À partir d’une sauvegarde (.json) ou d’un export (.zip) de ce site, par exemple pour passer du PC au smartphone. La base actuelle est d’abord téléchargée, par sécurité.',
-  'imp.wrongJson': 'Ce fichier est une sauvegarde ou un export : utilisez la partie 1, « Restaurer une base complète ».',
+  'imp.restoreIntro': 'À partir d’une sauvegarde (.json) de ce site, par exemple pour passer du PC au smartphone. La base actuelle est d’abord téléchargée, par sécurité.',
+  'imp.wrongJson': 'Ce fichier est une sauvegarde : utilisez la partie 1, « Restaurer une base complète ».',
   'imp.wrongAbc': 'Ce fichier est un recueil ABC : utilisez la partie 2, « Ajouter des tunes ».',
   'imp.purgeHint': 'Pour vider la base sans rien importer : Préférences,',
   'exp.where': 'Pour reprendre ces fichiers plus tard : Importer,',
-  'exp.sessionTitle': 'Export au format TheSession',
 };
 
 const en = {
@@ -781,14 +776,10 @@ const en = {
   'imp.done': '{n} {n|setting|settings} imported.',
 
   'exp.title': 'Export',
-  'exp.intro': 'For tools reading thesession.org data: aliases, recordings and tunes, as JSON and CSV, in the TheSession-data format.',
-  'exp.zip': 'Download the full export (.zip)',
-  'exp.withExtra': 'Include complementary files (extra/ folder: comments, artists, album metadata, types, deleted or merged tunes)',
-  'exp.files': 'Separate files',
   'exp.backupTitle': 'Full backup',
   'exp.backupIntro': 'To back up your work, or move it from computer to phone. A single JSON file holds the whole database.',
   'exp.backup': 'Download backup',
-  'exp.restore': 'Choose a backup (.json) or an export (.zip)',
+  'exp.restore': 'Choose a backup (.json)',
   'exp.restoreConfirm': 'Restoring replaces the WHOLE current database. Continue?',
   'exp.restored': 'Database restored.',
 
@@ -905,12 +896,11 @@ const en = {
   'imp.bookEffect': 'Adds to your database.',
   'imp.restoreTitle': 'Restore a whole database',
   'imp.restoreEffect': 'Replaces your whole database.',
-  'imp.restoreIntro': 'From a backup (.json) or an export (.zip) of this site, for instance to move from computer to phone. The current database is downloaded first, to be safe.',
-  'imp.wrongJson': 'This file is a backup or an export: use part 1, “Restore a whole database”.',
+  'imp.restoreIntro': 'From a backup (.json) of this site, for instance to move from computer to phone. The current database is downloaded first, to be safe.',
+  'imp.wrongJson': 'This file is a backup: use part 1, “Restore a whole database”.',
   'imp.wrongAbc': 'This file is an ABC tunebook: use part 2, “Add tunes”.',
   'imp.purgeHint': 'To empty the database without importing anything: Preferences,',
   'exp.where': 'To use these files again later: Import,',
-  'exp.sessionTitle': 'Export in TheSession format',
 };
 
 const DICTS = { fr, en };

@@ -68,7 +68,7 @@ export const collator = new Intl.Collator('fr', { sensitivity: 'base', numeric: 
 
 const pad = (n) => String(n).padStart(2, '0');
 
-/** TheSession-data date format: "YYYY-MM-DD HH:MM:SS" (local time). */
+/** Date format of the records: "YYYY-MM-DD HH:MM:SS" (local time). */
 export function stamp(d = new Date()) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
 }

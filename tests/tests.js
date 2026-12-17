@@ -1,12 +1,11 @@
 // cadence-databases — AGPL-3.0-or-later — unit tests
-import { recognitionBody, extractFields, parseRedirects, parseAbc, keyToMode, modeToKey, modeLabel, splitTunes, buildAbc, exportBody, setHeader, getHeader, defaultUnit } from '../js/abc.js';
+import { recognitionBody, extractFields, parseRedirects, parseAbc, keyToMode, modeToKey, modeLabel, splitTunes, buildAbc, setHeader, getHeader, defaultUnit } from '../js/abc.js';
 import { moveArticle, normalize, stamp, esc } from '../js/util.js';
 import { tokenize, highlightHtml } from '../js/editor.js';
 import { tracksFromTitles, splitSet, cleanTrackLine, parsePasted, parseBandcampAlbum, parseBandcampList, detectSource, parseSpotifyEmbed, parseVioloneux, albumLinks } from '../js/import-recordings.js';
 import { matchAlbum, applyChoices, isGeneric, noteName } from '../js/match-albums.js';
 import { agree } from '../js/i18n.js';
 import { alignCues, cueAt, noteRange } from '../js/timing.js';
-import { csvField, toCsv, toJson } from '../js/export.js';
 import * as model from '../js/model.js';
 import { publicBackup, publicFiles, contentHash, changeSummary } from '../js/public-data.js';
 import { diffBases, diffLines } from '../js/changes.js';
@@ -77,11 +76,9 @@ test('parseAbc without K:', () => {
   eq(p.body, '|abc|');
 });
 
-test('buildAbc / exportBody', () => {
+test('buildAbc', () => {
   const s = { meter: '2/4', unit: '1/16', key: 'D', otherHeaders: ['Q:1/4=100'], body: 'abc|\ndef|' };
   eq(buildAbc({ x: 2, title: 'T', rhythm: 'Polka', ...s }), 'X:2\nT:T\nR:Polka\nM:2/4\nL:1/16\nQ:1/4=100\nK:D\nabc|\ndef|');
-  eq(exportBody(s), 'L:1/16\r\nQ:1/4=100\r\nabc|\r\ndef|');
-  eq(exportBody({ unit: '1/8', otherHeaders: [], body: 'a|\nb|' }), 'a|\r\nb|');
 });
 
 test('splitTunes', () => {
@@ -287,23 +284,6 @@ test('alignCues', () => {
 });
 
 test('%date', () => eq([extractFields('X:1\n%date 2020-12-25\nT:A\nK:D\nabc').date, extractFields('X:1\n%date 2020-12-25\nT:A\nK:D\nabc').abc], ['2020-12-25', 'X:1\nT:A\nK:D\nabc']));
-
-// ------------------------------------------------ export format
-test('csvField quoting like TheSession-data', () => {
-  eq(csvField("Cooley's"), "Cooley's");
-  eq(csvField('Joe Cooley'), '"Joe Cooley"');
-  eq(csvField('Bucks Of Oranmore, The'), '"Bucks Of Oranmore, The"');
-  eq(csvField('a"b'), '"a""b"');
-  eq(csvField('a|\r\nb|'), '"a|\r\nb|"');
-  eq(csvField(42), '42');
-  eq(csvField(null), '');
-});
-
-test('toCsv / toJson', () => {
-  const rows = [{ tune_id: 1, alias: "Cooley's", name: "Cooley's" }, { tune_id: 1, alias: 'Joe Cooley', name: "Cooley's" }];
-  eq(toCsv(rows, ['tune_id', 'alias', 'name']), 'tune_id,alias,name\n1,Cooley\'s,Cooley\'s\n1,"Joe Cooley",Cooley\'s\n');
-  eq(toJson(rows, ['tune_id', 'alias', 'name']), '[\n{"tune_id":"1","alias":"Cooley\'s","name":"Cooley\'s"},\n{"tune_id":"1","alias":"Joe Cooley","name":"Cooley\'s"}\n]\n');
-});
 
 // ------------------------------------------------ Base La Bède (published, read-only)
 // Last: initPublic switches the in-memory model to read-only for the rest of this page.

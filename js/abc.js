@@ -102,15 +102,6 @@ export function buildAbc({ x = 1, title = '', rhythm = '', meter = '', unit = ''
   return out.join('\n');
 }
 
-/** Body as exported in TheSession-data: non-default headers moved into the body, CRLF line breaks. */
-export function exportBody(setting) {
-  const pre = [];
-  if (setting.unit && setting.unit !== '1/8') pre.push(`L:${setting.unit}`);
-  for (const h of setting.otherHeaders || []) if (!/^%/.test(h)) pre.push(h);
-  const body = String(setting.body ?? '').replace(/\r\n?/g, '\n');
-  return [...pre, body].filter((s) => s !== '').join('\n').replace(/\n/g, '\r\n');
-}
-
 /**
  * Separates the music from the information fields of one tune, as done on import:
  * only X T R M L K P are kept in the ABC. C: (composer), S: (sources) and N: (notes) are

@@ -5,7 +5,6 @@ import { html, $, $$, readFileText, normalize, toast } from '../util.js';
 import { splitTunes, parseAbc, extractFields, parseRedirects, defaultUnit, validateSetting } from '../abc.js';
 import { albumLinks } from '../import-recordings.js';
 import { OTHER_TYPE } from '../types.js';
-import { backupFromZip } from '../export.js';
 import { downloadBackup } from '../components.js';
 
 /** Analyses a tunebook: one entry per X: block. */
@@ -89,7 +88,7 @@ export default function importAbc(main, params, { setTitle, navigate }) {
       <h2>1. ${t('imp.restoreTitle')}</h2>
       <p class="muted"><strong>${t('imp.restoreEffect')}</strong> ${t('imp.restoreIntro')}</p>
       <label for="restore-file">${t('exp.restore')}</label>
-      <input type="file" id="restore-file" accept=".json,.zip,application/json,application/zip">
+      <input type="file" id="restore-file" accept=".json,application/json">
       <p id="restore-msg" role="status"></p>
     </section>
 
@@ -116,7 +115,7 @@ export default function importAbc(main, params, { setTitle, navigate }) {
     if (/\.(abc|txt)$/i.test(f.name)) { say(t('imp.wrongAbc'), true); return; }
     if (!confirm(t('exp.restoreConfirm'))) return;
     try {
-      const obj = /\.zip$/i.test(f.name) ? backupFromZip(new Uint8Array(await f.arrayBuffer())) : JSON.parse(await readFileText(f));
+      const obj = JSON.parse(await readFileText(f));
       if (model.S.tunes.size || model.S.recordings.size) downloadBackup();
       await model.restoreBackup(obj);
       toast(t('exp.restored'));
@@ -130,7 +129,7 @@ export default function importAbc(main, params, { setTitle, navigate }) {
   $('#imp-file').addEventListener('change', async (e) => {
     const f = e.target.files[0];
     if (!f) return;
-    const wrong = /\.(json|zip)$/i.test(f.name);
+    const wrong = /\.json$/i.test(f.name);
     $('#imp-wrong').textContent = wrong ? t('imp.wrongJson') : '';
     if (wrong) { e.target.value = ''; return; }
     $('#imp-text').value = await readFileText(f);

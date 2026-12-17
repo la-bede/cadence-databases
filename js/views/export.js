@@ -1,11 +1,11 @@
-// cadence-databases — AGPL-3.0-or-later — /export: full backup, TheSession-data export
+// cadence-databases — AGPL-3.0-or-later — /export: full backup, Cadence index, publication
 import * as model from '../model.js';
 import { t, tErr, getLang } from '../i18n.js';
-import { html, $, $$, download, toast, shortDate, copyText } from '../util.js';
+import { html, $, download, toast, shortDate, copyText } from '../util.js';
 import { REPO, markPublished, hasUnpublished, publishedIndexUrl, newerPublished, publishedNow, publishRepo, canPublish } from '../public-data.js';
 import { downloadBackup } from '../components.js';
 import { publishFrom, pubVars } from '../app.js';
-import { exportFiles, exportZip, cadenceIndex } from '../export.js';
+import { cadenceIndex } from '../export.js';
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -43,7 +43,6 @@ function dataView(main, ctx) {
 export default function exportView(main, params, ctx) {
   if (model.readOnly()) { dataView(main, ctx); return; }
   ctx.setTitle(t('exp.title'));
-  const names = ['tunes', 'aliases', 'recordings'];
   // publishing: shown once a GitHub token and a repository are saved (see preferences.js)
   const maintainer = canPublish();
   const pv = pubVars();
@@ -68,19 +67,8 @@ export default function exportView(main, params, ctx) {
       ${indexLink()}
     </section>
 
-    <section class="panel">
-      <h2>3. ${t('exp.sessionTitle')}</h2>
-      <p class="muted">${t('exp.intro')}</p>
-      <label class="inline"><input type="checkbox" id="with-extra" checked> ${t('exp.withExtra')}</label>
-      <div class="actions"><button type="button" class="btn primary" id="zip">${t('exp.zip')}</button></div>
-      <h3>${t('exp.files')}</h3>
-      <div class="actions">${names.map((n) => html`
-        <button type="button" class="btn small" data-file="json/${n}.json">${n}.json</button>
-        <button type="button" class="btn small" data-file="csv/${n}.csv">${n}.csv</button>`)}</div>
-    </section>
-
     ${maintainer ? html`<section class="panel" id="publish">
-      <h2>4. ${t('pub.title')}</h2>
+      <h2>3. ${t('pub.title')}</h2>
       <p class="muted">${t('pub.intro', pv)} <a href="https://github.com/${publishRepo()}" target="_blank" rel="noopener">${publishRepo()}</a>.</p>
       <p class="dim" id="pub-status"></p>
       <div class="actions"><button type="button" class="btn primary" id="pub-go">${t('pub.button')}</button></div>
@@ -125,13 +113,5 @@ export default function exportView(main, params, ctx) {
   bindIndexLink();
   $('#cadence-index').addEventListener('click', () => download('cadence-index.json', JSON.stringify(cadenceIndex(), null, 1), 'application/json;charset=utf-8'));
 
-  $('#zip').addEventListener('click', () => download(`cadence-databases-export-${today()}.zip`, exportZip({ extra: $('#with-extra').checked })));
-  for (const b of $$('[data-file]', main)) {
-    b.addEventListener('click', () => {
-      const f = b.dataset.file;
-      const content = exportFiles({ extra: false })[f];
-      download(f.split('/')[1], content, f.endsWith('.json') ? 'application/json;charset=utf-8' : 'text/csv;charset=utf-8');
-    });
-  }
   $('#backup').addEventListener('click', downloadBackup);
 }
