@@ -40,6 +40,11 @@ else
   [ -d node_modules ] || npm ci
 fi
 
+# Cadence's own Google identifiers (Drive sync, Drive links) are emptied, as its README asks of a
+# redeployment: this build does not use Drive. Done here rather than in the patch, so that the
+# patch never carries them (a key in a public repository raises a secret scanning alert).
+sed -i -E "s/^(export const GOOGLE_(CLIENT_ID|API_KEY) = )'[^']*';/\1'';/" src/config.ts
+
 npx tsc --noEmit
 npm test
 npm run build
@@ -47,7 +52,7 @@ npm run build
 # The changes, new files included, as the patch kept with the build.
 mkdir -p "$OUT"
 git add --intent-to-add src
-git diff HEAD -- src > "$PATCH.tmp"
+git diff HEAD -- src ':!src/config.ts' > "$PATCH.tmp"
 git reset --quiet
 mv "$PATCH.tmp" "$PATCH"
 
@@ -59,9 +64,10 @@ cat > "$OUT/SOURCE.md" <<EOF
 
 Fichiers compilés à partir de [Cadence](https://github.com/Batpapa/Cadence) (AGPL-3.0-or-later),
 commit \`$SHA\`, avec les modifications de \`cadence.patch\` (mode \`index=parent\` :
-le widget reconnaît les tunes de l'index que lui envoie la page qui l'intègre).
+le widget reconnaît les tunes de l'index que lui envoie la page qui l'intègre), et les identifiants
+Google de Cadence (\`GOOGLE_CLIENT_ID\`, \`GOOGLE_API_KEY\` dans \`src/config.ts\`) vidés : pas de Google Drive.
 
-Code source correspondant : le dépôt Cadence à ce commit, plus \`cadence.patch\`.
+Code source correspondant : le dépôt Cadence à ce commit, plus \`cadence.patch\`, avec ces deux valeurs à \`''\`.
 
 Reconstruire :
 

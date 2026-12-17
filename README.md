@@ -163,7 +163,7 @@ Avec `python serve.py` lancé :
 
 ### Widget « Écouter » (Cadence embarqué)
 
-`vendor/cadence-embed/` contient le widget de reconnaissance de Cadence (`TuneAnalyser/thesession-embed/`), compilé avec une modification : le paramètre `index=parent`, qui lui fait reconnaître l'index envoyé par la page (`js/listen.js`, à partir de `cadenceIndex()`) au lieu de celui de TheSession, et prendre le thème de la page. Le dépôt de Cadence n'est pas modifié : la modification est gardée dans `vendor/cadence-embed/cadence.patch`, et `SOURCE.md` donne le commit de Cadence utilisé.
+`vendor/cadence-embed/` contient le widget de reconnaissance de Cadence (`TuneAnalyser/thesession-embed/`), compilé avec deux modifications : le paramètre `index=parent`, qui lui fait reconnaître l'index envoyé par la page (`js/listen.js`, à partir de `cadenceIndex()`) au lieu de celui de TheSession, et prendre le thème de la page ; et les identifiants Google de Cadence (`GOOGLE_CLIENT_ID`, `GOOGLE_API_KEY` dans `src/config.ts`) vidés, comme le demande le README de Cadence pour un redéploiement : le widget n'utilise pas Google Drive. Ces deux valeurs sont vidées par le script de compilation et non par le patch, pour que la clé n'apparaisse nulle part dans ce dépôt. Le dépôt de Cadence n'est pas modifié : la modification est gardée dans `vendor/cadence-embed/cadence.patch`, et `SOURCE.md` donne le commit de Cadence utilisé.
 
 Mettre à jour le moteur (Node.js requis, clone de Cadence dans `../Cadence`) :
 
