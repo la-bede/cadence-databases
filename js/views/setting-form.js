@@ -145,14 +145,37 @@ export default function settingForm(main, params, { setTitle, navigate }) {
   }
 
   // ------------------------------------------------ preview & playback
+  // The sheet music follows the text as it is typed (as in Michael Eskin's ABC Transcription Tools): drawn
+  // again at each keystroke, on the next frame. Drawing a long tune takes up to ~100 ms: the next drawing
+  // then waits as long as the last one took, so that typing never waits for the score. The player, whose
+  // sounds take longer to prepare, is made again once the typing pauses.
   let player = null;
-  function preview() {
+  let visual = null;
+  function drawScore() {
+    const scoreEl = $('#pv-score');
+    if (!scoreEl) return;
+    visual = renderScore(scoreEl, editor.value, {
+      clickListener: (el) => { if (el && el.startChar >= 0) editor.select(el.startChar, el.endChar); },
+    });
+  }
+  let drawing = false;
+  let pending = false;
+  function scheduleScore() {
+    if (drawing) { pending = true; return; }
+    drawing = true;
+    requestAnimationFrame(() => {
+      const t0 = performance.now();
+      drawScore();
+      setTimeout(() => {
+        drawing = false;
+        if (pending) { pending = false; scheduleScore(); }
+      }, Math.min(300, performance.now() - t0));
+    });
+  }
+  function attachPlayer() {
     const scoreEl = $('#pv-score');
     if (!scoreEl) return;
     if (player) { player.destroy(); player = null; }
-    const visual = renderScore(scoreEl, editor.value, {
-      clickListener: (el) => { if (el && el.startChar >= 0) editor.select(el.startChar, el.endChar); },
-    });
     if (visual && visual.lines && visual.lines.length) {
       player = createPlayer($('#pv-controls'), scoreEl, visual, {
         onEvent: (ev) => {
@@ -164,8 +187,10 @@ export default function settingForm(main, params, { setTitle, navigate }) {
       $('#pv-controls').innerHTML = '';
     }
   }
-  const schedulePreview = debounce(preview, 450);
-  preview();
+  const schedulePlayer = debounce(attachPlayer, 450);
+  const schedulePreview = () => { scheduleScore(); schedulePlayer(); };
+  drawScore();
+  attachPlayer();
 
   if (slot) {
     titleEl.value = slot.title.replace(/\s*\(\d+\/\d+\)$/, '');

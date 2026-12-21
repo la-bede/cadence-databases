@@ -132,7 +132,8 @@ async function run() {
   check($$('#errors li').length >= 2, 'validation errors when M:/L:/K: missing');
   setVal($('#abc-ta'), 'X:1\nT:Air divers\nR:Autre\nM:6/8\nL:1/8\nK:Am\nABc BAG|');
   $('#sf').requestSubmit();
-  await until(() => /^tunes\/2#setting3$/.test(path()), 6000, 'tune 2');
+  // the address changes before the page is drawn: wait for the tune page itself
+  await until(() => /^tunes\/2#setting3$/.test(path()) && $('#manage-toggle'), 6000, 'tune 2');
   check(true, 'tune #2 created (setting_id 3 is global)');
 
   // ---------------------------------------------------------------- merge 2 → 1
@@ -154,7 +155,7 @@ async function run() {
   setVal($('#f-type'), 'Polka', 'change');
   setVal($('#abc-ta'), $('#abc-ta').value.replace(/K:\n?$/, 'K:G\nGA Bc|d2 d2|'));
   $('#sf').requestSubmit();
-  await until(() => /^tunes\/3/.test(path()));
+  await until(() => /^tunes\/3/.test(path()) && $('[data-delsetting]'));
   $('[data-delsetting]').click(); // only setting → deletes the tune
   await until(() => $('.big-status'));
   check($('.big-status').textContent === '410' && D().querySelector('meta[name=robots][content=noindex]'), 'deleting the only setting deletes the tune: 410 Gone + noindex');
