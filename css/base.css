@@ -202,6 +202,14 @@ td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: now
 .source-group > .btn.play:hover, .playing-along .source-group > .btn.play-along:hover { background: var(--accent-hover); color: var(--accent-text); }
 .playing-along .source-group > .btn.play { background: none; color: var(--muted); }
 .playing-along .source-group > .btn.play:hover { background: none; color: var(--text); }
+.source-group > .btn { white-space: nowrap; }
+/* on a phone, the bar on one line, even with the text enlarged (proposition-barre-telephone.html, no. 1):
+   « Lire » as wide as its word, and « Imprimer » left to the browser's menu */
+@media (max-width: 600px) {
+  .player .source-group > .play { min-width: 0; }
+  .source-group > .btn { padding-inline: 13px; }
+  .sheet-bar [data-print] { display: none; }
+}
 /* without audio in the browser, « Jouer avec » alone, a button as the others */
 .btn.play-along[aria-pressed="true"]:not(.source-group > *) { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
 .playing-along [data-print] { display: none; }
