@@ -5845,6 +5845,11 @@ body {
   width: 100%;
   max-width: 832px;
 }
+/* …and as wide as the page's: no side margin around it (the page's score has none). */
+.abc-score-paper {
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+}
 /* The cursor and the notes played in the page's own colours, those of its player (« Lire »), not the
    rose of the app's paper (styles.css: --abc-cursor, set inline on the paper by syncedScore.tsx). */
 .abc-score-paper .abcjs-cursor {

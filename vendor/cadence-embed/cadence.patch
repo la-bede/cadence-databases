@@ -1,9 +1,9 @@
 diff --git a/src/playAlongEmbed/host.css b/src/playAlongEmbed/host.css
 new file mode 100644
-index 0000000..dd14ef9
+index 0000000..34bfaff
 --- /dev/null
 +++ b/src/playAlongEmbed/host.css
-@@ -0,0 +1,38 @@
+@@ -0,0 +1,43 @@
 +/* ── play-along-embed: the view in the embedding page's look ────────────────────
 +   The app's stylesheet (styles.css) draws the view; the page's colours come in
 +   through the app's own variables (main.tsx, THEME_VARS). Here only what those
@@ -33,6 +33,11 @@ index 0000000..dd14ef9
 +.abc-score-paper svg {
 +  width: 100%;
 +  max-width: 832px;
++}
++/* …and as wide as the page's: no side margin around it (the page's score has none). */
++.abc-score-paper {
++  padding-left: 0 !important;
++  padding-right: 0 !important;
 +}
 +/* The cursor and the notes played in the page's own colours, those of its player (« Lire »), not the
 +   rose of the app's paper (styles.css: --abc-cursor, set inline on the paper by syncedScore.tsx). */
@@ -65,10 +70,10 @@ index 0000000..a2a9177
 +</html>
 diff --git a/src/playAlongEmbed/main.tsx b/src/playAlongEmbed/main.tsx
 new file mode 100644
-index 0000000..a5649ef
+index 0000000..b44ac17
 --- /dev/null
 +++ b/src/playAlongEmbed/main.tsx
-@@ -0,0 +1,182 @@
+@@ -0,0 +1,211 @@
 +// FIRST: the page is two folders down from the bundles, the worker and the WASM.
 +import '../thesessionEmbed/publicPath';
 +import '../styles.css';
@@ -218,6 +223,35 @@ index 0000000..a5649ef
 +
 +addEventListener('keydown', (e) => { if (e.key === 'Escape' && closeTopOverlay()) e.preventDefault(); });
 +
++// ── The latency, folded on a narrow screen (2026-12-21, the user) ────────────
++// On a phone, « Latence − 0 ms + » left the follower's state a few letters
++// (« Suivi · 104 noires/min » cut to « Su… »), for a setting seldom touched.
++// There, it shows as its value alone, « ⏱ 0 ms »; a tap on the value opens the
++// − and + on a line of their own under the state, another folds them away.
++// Done from outside the view — by the latency's own title, a class on <html>
++// and a click listened to on the document — so the view itself is untouched.
++const NARROW = '(max-width: 520px)';
++const latency = `span[title="${t('fileViewer.abc.playAlong.offsetHint').replace(/["\\]/g, '\\$&')}"]`;
++const folding = document.createElement('style');
++folding.textContent = `
++@media ${NARROW} {
++  div:has(> ${latency}) { flex-wrap: wrap; row-gap: 6px; }
++  html:not(.latency-open) ${latency} { font-size: 0; gap: 0; }
++  html:not(.latency-open) ${latency} > button { display: none; }
++  ${latency} > span { cursor: pointer; }
++  html:not(.latency-open) ${latency} > span {
++    font-size: 0.75rem; width: auto; height: 2rem; padding: 0 10px; display: inline-flex; align-items: center;
++    border: 1px solid rgb(var(--color-border-ch)); border-radius: 999px;
++  }
++  html:not(.latency-open) ${latency} > span::before { content: '\\23F1\\FE0E'; margin-right: 5px; color: rgb(var(--color-muted-ch)); }
++  html.latency-open ${latency} { order: 3; width: 100%; justify-content: flex-end; }
++}`;
++document.head.appendChild(folding);
++document.addEventListener('click', (e) => {
++  const value = (e.target as Element | null)?.closest?.(`${latency} > span`);
++  if (value && matchMedia(NARROW).matches) document.documentElement.classList.toggle('latency-open');
++});
++
 +addEventListener('message', (e: MessageEvent) => {
 +  if (e.source !== parent || e.origin !== location.origin) return;
 +  const msg = e.data as { type?: unknown; theme?: unknown; versions?: unknown; index?: unknown; page?: unknown } | null;
@@ -252,10 +286,10 @@ index 0000000..a5649ef
 +
 +post({ type: 'cadence-play-along-ready' });
 diff --git a/src/services/abcLineBreaks.ts b/src/services/abcLineBreaks.ts
-index b709ece..232d4e3 100644
+index b709ece..2d17bb1 100644
 --- a/src/services/abcLineBreaks.ts
 +++ b/src/services/abcLineBreaks.ts
-@@ -262,10 +262,22 @@ export function wholeLinesWidth(structure: SourceMeasures, measured: MeasuredSec
+@@ -262,10 +262,23 @@ export function wholeLinesWidth(structure: SourceMeasures, measured: MeasuredSec
   *  tune, so a source seen for the first time is drawn once WITH `wrap`, kept
   *  for its measurements (`tune.explanation`), then drawn again with the line
   *  breaks worked out from them. `cache` holds the last measurement. */
@@ -274,7 +308,8 @@ index b709ece..232d4e3 100644
    abcjs: typeof import('abcjs'), target: string | HTMLElement, source: string, options: Record<string, unknown>,
    cache: { measure: ScoreMeasure | null }, minScale = 1,
  ): ReturnType<typeof abcjs.renderAbc> {
-+  if (sourceLinesWidth !== null) return abcjs.renderAbc(target, source, { ...options, staffwidth: sourceLinesWidth });
++  // No side padding either: the page's own scores have none, so the staves run as wide on both.
++  if (sourceLinesWidth !== null) return abcjs.renderAbc(target, source, { ...options, staffwidth: sourceLinesWidth, paddingleft: 0, paddingright: 0 });
    // The transposition is in the key: accidentals change how wide a bar is.
    const key = `${String(options.visualTranspose)}\n${source}`;
    let measure = cache.measure?.key === key ? cache.measure : null;
