@@ -208,9 +208,14 @@ function centre(el, scoreEl) {
  * controlsEl: element receiving the controls; scoreEl: element containing the SVG.
  * onEvent(ev | null): called for every played note (ev.startChar/endChar) and with null at the end.
  */
-export function createPlayer(controlsEl, scoreEl, visualObj, { onEvent } = {}) {
+/**
+ * segment: a button set beside « Lire » as the other half of one control, the other source of the
+ * score (« Jouer avec », js/play-along.js). onPlay: called when the music starts.
+ */
+export function createPlayer(controlsEl, scoreEl, visualObj, { onEvent, segment, onPlay } = {}) {
   if (!ABCJS.synth.supportsAudio()) {
     controlsEl.textContent = t('player.unsupported');
+    if (segment) controlsEl.prepend(segment);
     return { destroy() {}, stop() {} };
   }
   controlsEl.innerHTML = html`<button type="button" class="btn primary play"></button>
@@ -221,6 +226,14 @@ export function createPlayer(controlsEl, scoreEl, visualObj, { onEvent } = {}) {
     <label class="inline position" hidden><input type="range" min="0" max="1000" value="0" aria-label="${t('player.position')}"><output>0:00</output></label>
     <label class="inline repeat" hidden><input type="checkbox"> ${t('player.repeat')}</label>`.toString();
   const button = controlsEl.querySelector('.play');
+  if (segment) {
+    const group = document.createElement('span');
+    group.className = 'source-group';
+    group.setAttribute('role', 'group');
+    group.setAttribute('aria-label', t('player.source'));
+    button.replaceWith(group);
+    group.append(button, segment);
+  }
   const tempoEl = controlsEl.querySelector('.tempo');
   const position = controlsEl.querySelector('.position input');
   const time = controlsEl.querySelector('.position output');
@@ -319,6 +332,7 @@ export function createPlayer(controlsEl, scoreEl, visualObj, { onEvent } = {}) {
     onStart() {
       display('playing');
       for (const p of players) if (p !== self) p.stop();
+      if (onPlay) onPlay();
       const svg = scoreEl.querySelector('svg');
       if (svg && !cursor) {
         cursor = document.createElementNS('http://www.w3.org/2000/svg', 'line');

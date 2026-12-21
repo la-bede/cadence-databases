@@ -191,6 +191,26 @@ td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: now
 .sheet-bar[hidden], .abc-view .sheet-bar [data-print] { display: none; }
 .sheet-bar.stuck { background: var(--surface); border-top-color: var(--border); box-shadow: 0 -3px 10px rgba(0, 0, 0, 0.08); }
 .sheet-bar .player { flex: 1; min-width: 0; margin: 0; }
+/* « Lire | Jouer avec » : one control, the two sources of the score (js/player.js segment, js/play-along.js),
+   as a pill with tabs (proposition-boutons-lecture.html, no. 2): a rounded tray, whatever the theme's radius,
+   the source in use filled — « Lire » at rest, « Jouer avec » while it follows the microphone. */
+.source-group { display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); }
+.source-group > .btn { border: 0; border-radius: 999px; min-height: 34px; padding: 4px 16px; background: none; color: var(--muted); }
+.source-group > .btn:hover { color: var(--text); }
+.player .source-group > .play { min-width: 104px; }
+.source-group > .btn.play, .playing-along .source-group > .btn.play-along { background: var(--accent); color: var(--accent-text); }
+.source-group > .btn.play:hover, .playing-along .source-group > .btn.play-along:hover { background: var(--accent-hover); color: var(--accent-text); }
+.playing-along .source-group > .btn.play { background: none; color: var(--muted); }
+.playing-along .source-group > .btn.play:hover { background: none; color: var(--text); }
+/* without audio in the browser, « Jouer avec » alone, a button as the others */
+.btn.play-along[aria-pressed="true"]:not(.source-group > *) { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+.playing-along [data-print] { display: none; }
+.playing-along .sheet-panel > .score { display: none !important; } /* abcjs writes display: inline-block on it */
+/* Cadence's view (vendor/cadence-embed/TuneAnalyser/play-along-embed/), in place of the score; its own
+   full-page button makes it fill the window */
+.play-along-frame { display: block; width: 100%; border: 0; background: var(--bg); color-scheme: normal; }
+.play-along-frame.full { position: fixed; inset: 0; z-index: 100; width: 100%; height: 100% !important; }
+html.play-along-full { overflow: hidden; }
 .btn.quiet { background: none; border-color: transparent; color: var(--muted); padding-inline: 6px; }
 .btn.quiet:hover { border-color: var(--border); color: var(--text); }
 @media (max-width: 760px) {

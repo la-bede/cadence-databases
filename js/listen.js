@@ -15,15 +15,18 @@ import { getLang, t } from './i18n.js';
 
 const EMBED = 'vendor/cadence-embed/TuneAnalyser/thesession-embed/';
 
-/** The current theme (css/themes.css), as the widget's keys (Cadence's parentIndex.ts HOST_THEME_KEYS). */
-function currentTheme() {
+/** The current theme (css/themes.css), as the widget's keys (Cadence's parentIndex.ts HOST_THEME_KEYS;
+ *  the Play-along, js/play-along.js, also reads danger, cursor and play). */
+export function currentTheme() {
   const cs = getComputedStyle(document.documentElement);
   const v = (name) => cs.getPropertyValue(name).trim();
   return {
     bg: v('--bg'), surface: v('--surface'), elevated: v('--elevated'), border: v('--border'),
     text: v('--text'), muted: v('--muted'), dim: v('--dim'),
     accent: v('--accent'), accentHover: v('--accent-hover'), accentText: v('--accent-text'),
-    highlight: v('--highlight'), success: v('--success'), warn: v('--warn'),
+    highlight: v('--highlight'), success: v('--success'), warn: v('--warn'), danger: v('--danger'),
+    // the playback cursor and the notes played, as « Lire » draws them (the Play-along takes them)
+    cursor: v('--cursor'), play: v('--score-play'),
     font: v('--font'), radius: v('--radius'),
     scheme: cs.colorScheme.includes('dark') ? 'dark' : 'light',
   };

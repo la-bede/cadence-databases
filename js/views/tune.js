@@ -4,12 +4,14 @@ import { t, tErr, getLang } from '../i18n.js';
 import { html, raw, $, $$, shortDate, download, copyText, toast, slugFile } from '../util.js';
 import { buildAbc, modeLabel } from '../abc.js';
 import { renderScore, createPlayer } from '../player.js';
+import { startPlayAlong, stopPlayAlong, isPlayingAlong } from '../play-along.js';
 import { highlightHtml } from '../editor.js';
 import { noteRange } from '../timing.js';
 import { typeOptions, tunePicker, textToHtml } from '../components.js';
 import { setNoIndex, setCanonical } from '../app.js';
 import notFound from './not-found.js';
 
+const MIC = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1a2.5 2.5 0 0 0-2.5 2.5v4a2.5 2.5 0 0 0 5 0v-4A2.5 2.5 0 0 0 8 1zM3.5 7.2h1.2a3.3 3.3 0 0 0 6.6 0h1.2a4.5 4.5 0 0 1-3.9 4.46V14h2.2v1.2H5.2V14h2.2v-2.34A4.5 4.5 0 0 1 3.5 7.2z"/></svg>';
 const PENCIL = raw('<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M11.6 1.2l3.2 3.2-9 9L1.6 14.4l1-4.2z"/></svg>');
 
 export default function tunePage(main, params, ctx) {
@@ -173,7 +175,21 @@ export default function tunePage(main, params, ctx) {
     }
   };
   window.addEventListener('beforeprint', printScores);
-  for (const sec of $$('.setting', main)) {
+
+  // « Jouer avec » : Cadence's Play-along in place of a setting's score (js/play-along.js). It is given
+  // every setting of the tune, in the page's order: « La version 2 … » is setting #2.
+  const versions = settings.map(abcOf);
+  const sections = $$('.setting', main);
+  const paintPlayAlong = () => {
+    for (const b of $$('.btn.play-along', main)) b.setAttribute('aria-pressed', String(isPlayingAlong(b.closest('.setting'))));
+  };
+  const playAlong = (i, page = false) => {
+    if (!sections[i]) return;
+    players.forEach((p) => p.stop());
+    startPlayAlong(sections[i], { versions, index: i, page, onVersion: playAlong, onChange: paintPlayAlong });
+  };
+
+  for (const sec of sections) {
     const s = model.getSetting(sec.dataset.sid);
     const abc = abcOf(s);
     const scoreEl = $('.score', sec);
@@ -184,10 +200,19 @@ export default function tunePage(main, params, ctx) {
       pre.innerHTML = ev?.startChar != null ? abcHtml(abc, ...noteRange(abc, ev.startChar, ev.endChar)) : abcHtml(abc);
       if (ev && !$('.abc-panel', sec).hidden) keepInView($('mark.play', pre), sec);
     };
-    if (visual) players.push(createPlayer($('.player', sec), scoreEl, visual, { onEvent }));
+    const pa = document.createElement('button');
+    pa.type = 'button';
+    pa.className = 'btn play-along';
+    pa.innerHTML = `${MIC}${html`${t('playAlong.button')}`}`;
+    pa.title = t('playAlong.hint');
+    pa.setAttribute('aria-pressed', 'false');
+    pa.addEventListener('click', () => (isPlayingAlong(sec) ? stopPlayAlong() : playAlong(sections.indexOf(sec))));
+    if (visual) players.push(createPlayer($('.player', sec), scoreEl, visual, { onEvent, segment: pa, onPlay: stopPlayAlong }));
     stuck.observe($('.sheet-bar', sec));
     for (const b of $$('[role=tab]', sec)) {
       b.addEventListener('click', () => {
+        // the Play-along shows the sheet music: it stops with the ABC view
+        if (b.dataset.tab === 'abc' && isPlayingAlong(sec)) stopPlayAlong();
         // the music goes on in the ABC view, with its controls (the ABC text follows it); at rest, they are with the sheet music only
         sec.classList.toggle('abc-view', b.dataset.tab === 'abc');
         $('.sheet-bar', sec).hidden = b.dataset.tab === 'abc' && !$('.player.playing', sec);
@@ -283,7 +308,7 @@ export default function tunePage(main, params, ctx) {
     });
   }
 
-  return () => { stuck.disconnect(); window.removeEventListener('beforeprint', printScores); players.forEach((p) => p.destroy()); };
+  return () => { stopPlayAlong(); stuck.disconnect(); window.removeEventListener('beforeprint', printScores); players.forEach((p) => p.destroy()); };
 }
 
 /** ABC text in the colours of the editor, with the range [ms, me) marked as playing. */

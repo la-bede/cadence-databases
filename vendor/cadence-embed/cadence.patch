@@ -1,3 +1,210 @@
+diff --git a/src/playAlongEmbed/host.css b/src/playAlongEmbed/host.css
+new file mode 100644
+index 0000000..986580a
+--- /dev/null
++++ b/src/playAlongEmbed/host.css
+@@ -0,0 +1,32 @@
++/* ── play-along-embed: the view in the embedding page's look ────────────────────
++   The app's stylesheet (styles.css) draws the view; the page's colours come in
++   through the app's own variables (main.tsx, THEME_VARS). Here only what those
++   do not reach: the page's font, the frame's background, and the score's paper,
++   which lets the page's background through as the page's own scores do. */
++
++html, body {
++  background: transparent;
++  height: 100%;
++}
++body {
++  margin: 0;
++  overflow: hidden;
++  font-family: var(--host-font, 'IBM Plex Sans', system-ui, sans-serif);
++}
++#play-along {
++  height: 100%;
++  display: flex;
++  flex-direction: column;
++}
++.abc-score-paper,
++.score-fill {
++  background: rgb(var(--color-bg-ch)) !important;
++}
++/* The cursor and the notes played in the page's own colours, those of its player (« Lire »), not the
++   rose of the app's paper (styles.css: --abc-cursor, set inline on the paper by syncedScore.tsx). */
++.abc-score-paper .abcjs-cursor {
++  stroke: var(--host-cursor, var(--abc-cursor, #e11d48)) !important;
++}
++.abc-score-paper .abcjs-highlight {
++  fill: var(--host-play, var(--abc-cursor, #e11d48)) !important;
++}
+diff --git a/src/playAlongEmbed/index.html b/src/playAlongEmbed/index.html
+new file mode 100644
+index 0000000..a2a9177
+--- /dev/null
++++ b/src/playAlongEmbed/index.html
+@@ -0,0 +1,15 @@
++<!DOCTYPE html>
++<html lang="fr">
++  <head>
++    <meta charset="UTF-8" />
++    <!-- Filled in by CspPlugin in webpack.config.js, as for the widget's page. -->
++    <meta http-equiv="Content-Security-Policy" content="%CSP%" />
++    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
++    <meta name="color-scheme" content="light dark" />
++    <meta name="robots" content="noindex" />
++    <title>Play-along — Cadence</title>
++  </head>
++  <body>
++    <div id="play-along"></div>
++  </body>
++</html>
+diff --git a/src/playAlongEmbed/main.tsx b/src/playAlongEmbed/main.tsx
+new file mode 100644
+index 0000000..76ec87a
+--- /dev/null
++++ b/src/playAlongEmbed/main.tsx
+@@ -0,0 +1,142 @@
++// FIRST: the page is two folders down from the bundles, the worker and the WASM.
++import '../thesessionEmbed/publicPath';
++import '../styles.css';
++import './host.css';
++import { mountPlayAlong } from '../session/ui/PlayAlongView';
++import { setLanguage, type Lang } from '../services/i18nService';
++import { closeTopOverlay } from '../components/overlayStack';
++import { appState } from '../store';
++import type { PlayAlongView } from '../components/viewerShared';
++
++// ── play-along-embed: the score viewer's Play-along, alone, for a page that
++// embeds it beside its own scores (cadence-databases, 2026-12-21). ─────────────
++// Served at TuneAnalyser/play-along-embed/ and meant to sit in an iframe of the
++// SAME site, created by the tap that turns it on:
++//
++//   <iframe src=".../TuneAnalyser/play-along-embed/?lang=fr&theme=light" allow="microphone"></iframe>
++//
++// The view is mountPlayAlong as the score viewer mounts it, untouched: its
++// score, the follower's bar, the latency, and the version that fits better.
++// No card behind it: no take to keep (no onKeepRecording), no transposition.
++// Messages, same origin only, both ways:
++//   frame → page  { type: 'cadence-play-along-ready' }              → the page sends its theme, then the tune
++//   page → frame  { type: 'cadence-theme', theme }                  its colours (THEME_VARS), font, scheme,
++//                                                                   and its playback cursor and notes played
++//                                                                   (cursor, play: host.css)
++//   page → frame  { type: 'cadence-play-along', versions, index, page }  every version of the tune (ABC),
++//                                                                   the one to follow, and page: true to
++//                                                                   open on the full page at once
++//   frame → page  { type: 'cadence-play-along-height', px }         the height the view wants, score whole
++//   frame → page  { type: 'cadence-play-along-page', on }           the view's full page entered or left:
++//                                                                   the page makes the frame fill the window
++//   frame → page  { type: 'cadence-play-along-version', index }     « Show » on the version offered
++//   page → frame  { type: 'cadence-play-along-leave-page' }         Escape in the page, while full page
++
++const params = new URLSearchParams(location.search);
++const lang: Lang = params.get('lang') === 'fr' ? 'fr' : 'en';
++setLanguage(lang);
++document.documentElement.lang = lang;
++const dark = params.get('theme') === 'dark';
++document.documentElement.dataset.theme = dark ? 'dark' : 'light';
++// The score's paper and ink: the app's for that scheme (abcPaper), the page's
++// background showing through it (host.css).
++appState.value = { ...appState.value, abcPaper: dark ? 'dark' : 'white' };
++
++/** The page's colours onto the app's own variables: each as `--color-x` and,
++ *  for Tailwind's opacity modifiers, as its channels `--color-x-ch`. */
++const THEME_VARS: Readonly<Record<string, string>> = {
++  bg: 'bg', surface: 'surface', elevated: 'elevated', border: 'border',
++  text: 'primary', muted: 'muted', dim: 'dim', accent: 'accent',
++  danger: 'danger', success: 'success', warn: 'warn',
++};
++
++/** A CSS colour as "r g b", null when it is none. */
++function channels(colour: string): string | null {
++  const probe = document.createElement('span');
++  probe.style.color = colour;
++  if (!probe.style.color) return null;
++  document.body.appendChild(probe);
++  const m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(getComputedStyle(probe).color);
++  probe.remove();
++  return m ? `${m[1]} ${m[2]} ${m[3]}` : null;
++}
++
++function applyTheme(theme: unknown): void {
++  if (typeof theme !== 'object' || theme === null) return;
++  const root = document.documentElement;
++  for (const [key, value] of Object.entries(theme as Record<string, unknown>)) {
++    if (typeof value !== 'string' || value.length > 300 || /url\s*\(/i.test(value)) continue;
++    const name = THEME_VARS[key];
++    if (name) {
++      const ch = channels(value);
++      if (!ch) continue;
++      root.style.setProperty(`--color-${name}`, value);
++      root.style.setProperty(`--color-${name}-ch`, ch);
++    } else if (key === 'accentHover') root.style.setProperty('--color-accent-hover', value);
++    else if (key === 'cursor') root.style.setProperty('--host-cursor', value);
++    else if (key === 'play') root.style.setProperty('--host-play', value);
++    else if (key === 'font') root.style.setProperty('--host-font', value);
++    else if (key === 'radius') root.style.setProperty('--host-radius', value);
++  }
++}
++
++const post = (msg: Record<string, unknown>) => parent.postMessage(msg, location.origin);
++const host = document.getElementById('play-along')!;
++let view: PlayAlongView | null = null;
++
++/** The view is on its full page when its host has left the body for the page's overlay (enterPage
++ *  moves the view's parent, #play-along, into an overlay of its own, and puts it back). */
++let onPage = false;
++new MutationObserver(() => {
++  const now = view !== null && host.parentElement !== document.body;
++  if (now !== onPage) { onPage = now; post({ type: 'cadence-play-along-page', on: now }); }
++  measure();
++}).observe(document.body, { childList: true });
++
++/** The height the view wants: its own, the score's paper grown to the whole drawing. */
++let lastPx = 0;
++function measure(): void {
++  if (onPage) return;
++  const paper = host.querySelector<HTMLElement>('.abc-score-paper');
++  const drawing = paper?.firstElementChild as HTMLElement | null | undefined;
++  if (!paper || !drawing) return;
++  const cs = getComputedStyle(paper);
++  // the paper's height at rest: the drawing, its padding and its border
++  const whole = drawing.offsetHeight + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + paper.offsetHeight - paper.clientHeight;
++  const px = Math.ceil(host.scrollHeight - paper.offsetHeight + whole);
++  if (Math.abs(px - lastPx) > 1) { lastPx = px; post({ type: 'cadence-play-along-height', px }); }
++}
++new ResizeObserver(measure).observe(host);
++new MutationObserver(measure).observe(host, { childList: true, subtree: true });
++
++addEventListener('keydown', (e) => { if (e.key === 'Escape' && closeTopOverlay()) e.preventDefault(); });
++
++addEventListener('message', (e: MessageEvent) => {
++  if (e.source !== parent || e.origin !== location.origin) return;
++  const msg = e.data as { type?: unknown; theme?: unknown; versions?: unknown; index?: unknown; page?: unknown } | null;
++  if (msg?.type === 'cadence-theme') { applyTheme(msg.theme); return; }
++  if (msg?.type === 'cadence-play-along-leave-page') { if (onPage) closeTopOverlay(); return; }
++  if (msg?.type !== 'cadence-play-along' || view) return;
++  const versions = Array.isArray(msg.versions) ? msg.versions.filter((v): v is string => typeof v === 'string' && v.length < 100_000) : [];
++  const index = typeof msg.index === 'number' && versions[msg.index] !== undefined ? msg.index : 0;
++  if (!versions.length) return;
++  view = mountPlayAlong(host, {
++    versions,
++    index,
++    suggest: true,
++    onShowVersion: (i) => post({ type: 'cadence-play-along-version', index: i }),
++    face: 'sheet',
++    expanded: false,
++    transpose: 0,
++  });
++  // Straight onto the full page: its own button, pressed for the page once drawn.
++  if (msg.page === true) {
++    const press = () => {
++      const tool = host.querySelector<HTMLButtonElement>('.abc-score-tool-small');
++      if (tool) tool.click(); else requestAnimationFrame(press);
++    };
++    requestAnimationFrame(press);
++  }
++});
++
++post({ type: 'cadence-play-along-ready' });
 diff --git a/src/services/driveLink.test.ts b/src/services/driveLink.test.ts
 index 1c5ea55..fa25479 100644
 --- a/src/services/driveLink.test.ts
@@ -620,3 +827,47 @@ index 0000000..3a7f0fc
 +    runs: count => tell({ type: 'cadence-embed-runs', count }),
 +  };
 +}
+diff --git a/webpack.config.js b/webpack.config.js
+index bb33531..6c46cde 100644
+--- a/webpack.config.js
++++ b/webpack.config.js
+@@ -15,6 +15,10 @@ const TEMPLATE = './src/index.html';
+  *  the page finds them through thesessionEmbed/publicPath.ts. */
+ const EMBED_ENTRY = 'thesessionEmbed';
+ const EMBED_PAGE = 'TuneAnalyser/thesession-embed/index.html';
++/** The Play-along alone (src/playAlongEmbed/main.tsx), for a page that embeds
++ *  it beside its own scores: laid out as the widget's, two folders down. */
++const PLAY_ALONG_ENTRY = 'playAlongEmbed';
++const PLAY_ALONG_PAGE = 'TuneAnalyser/play-along-embed/index.html';
+ 
+ /** The standalone pages (src/standalone/, 2026-10-26; Transcription/ since
+  *  2026-11-28): the app's modules for using once, one folder down from the app, their bundles at the
+@@ -41,6 +45,7 @@ const STANDALONE = [
+  *  names they had with a single entry. */
+ function bundleName(chunkName, isDev) {
+   const own = chunkName === EMBED_ENTRY ? 'thesession-embed'
++    : chunkName === PLAY_ALONG_ENTRY ? 'play-along-embed'
+     : STANDALONE.find(s => s.entry === chunkName)?.file;
+   const base = own ?? 'bundle';
+   return isDev ? `${base}.js` : `${base}.[contenthash].js`;
+@@ -270,6 +275,7 @@ module.exports = (env, argv) => {
+     entry: {
+       main: './src/main.ts',
+       [EMBED_ENTRY]: './src/thesessionEmbed/main.tsx',
++      [PLAY_ALONG_ENTRY]: './src/playAlongEmbed/main.tsx',
+       ...Object.fromEntries(STANDALONE.map(s => [s.entry, s.src])),
+     },
+     output: {
+@@ -347,6 +353,12 @@ module.exports = (env, argv) => {
+         chunks: [EMBED_ENTRY],
+         publicPath: '../../',
+       }),
++      new HtmlWebpackPlugin({
++        template: './src/playAlongEmbed/index.html',
++        filename: PLAY_ALONG_PAGE,
++        chunks: [PLAY_ALONG_ENTRY],
++        publicPath: '../../',
++      }),
+       ...STANDALONE.map(s => new HtmlWebpackPlugin({
+         template: './src/standalone/page.html',
+         filename: s.page,

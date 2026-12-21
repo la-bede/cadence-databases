@@ -1,7 +1,8 @@
 // cadence-databases — AGPL-3.0-or-later
-// Copies, from a built Cadence (its dist/), only the files the tune recognition
-// widget needs: its page (TuneAnalyser/thesession-embed/index.html) and every
-// file reachable from it — bundles, worker chunks, WASM, styles, fonts.
+// Copies, from a built Cadence (its dist/), only the files the two embedded pages
+// need — the tune recognition widget (TuneAnalyser/thesession-embed/index.html)
+// and the Play-along (TuneAnalyser/play-along-embed/index.html) — and every
+// file reachable from them — bundles, worker chunks, WASM, styles, fonts.
 // Reachability is found by name: a file is needed when a needed file mentions
 // its content hash (webpack's runtime lists its chunks by hash) or its name.
 //
@@ -15,10 +16,12 @@ if (!dist || !out) {
   console.error('usage: node tools/copy-cadence-embed.mjs <Cadence/dist> <vendor/cadence-embed>');
   process.exit(2);
 }
-const PAGE = 'TuneAnalyser/thesession-embed/index.html';
-if (!existsSync(join(dist, PAGE))) {
-  console.error(`${PAGE} not found in ${dist}: build Cadence first (npm run build).`);
-  process.exit(1);
+const PAGES = ['TuneAnalyser/thesession-embed/index.html', 'TuneAnalyser/play-along-embed/index.html'];
+for (const page of PAGES) {
+  if (!existsSync(join(dist, page))) {
+    console.error(`${page} not found in ${dist}: build Cadence first (npm run build), with the patch.`);
+    process.exit(1);
+  }
 }
 
 /** Every file under dist, as a path relative to it, with forward slashes. */
@@ -39,12 +42,12 @@ function tokenOf(file) {
 }
 
 const TEXT = /\.(html|js|mjs|css|json)$/i;
-// Never the app's own pages, service worker, data or icons: the widget does not load them.
-const candidates = walk(dist).filter((f) => f !== PAGE && f.includes('.') && !/\.(html|map|txt|xml|zip)$/i.test(f)
+// Never the app's own pages, service worker, data or icons: the embedded pages do not load them.
+const candidates = walk(dist).filter((f) => !PAGES.includes(f) && f.includes('.') && !/\.(html|map|txt|xml|zip)$/i.test(f)
   && !f.startsWith('data/') && !f.startsWith('icons/') && !['sw.js', 'manifest.json', 'version.json'].includes(f));
 
-const needed = new Set([PAGE]);
-const queue = [PAGE];
+const needed = new Set(PAGES);
+const queue = [...PAGES];
 while (queue.length) {
   const file = queue.shift();
   if (!TEXT.test(file)) continue;
