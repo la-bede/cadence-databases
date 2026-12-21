@@ -14,6 +14,8 @@
 //   frame → page  { type: 'cadence-play-along-page', on }        its full page entered or left
 //   frame → page  { type: 'cadence-play-along-version', index }  « Afficher » on the version offered
 //   page → frame  { type: 'cadence-play-along-leave-page' }      Escape in this page, while full page
+//   page → frame  { type: 'cadence-play-along-stop' }            turned off: let go of the microphone
+//   frame → page  { type: 'cadence-play-along-stopped' }         done: the frame can go
 import { getLang, t } from './i18n.js';
 import { currentTheme } from './listen.js';
 
@@ -105,7 +107,16 @@ export function startPlayAlong(sec, { versions, index, page = false, onVersion, 
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('resize', size);
       setPage(false);
-      frame.remove(); // the microphone goes with it
+      // The score is back at once; the frame goes once it has let go of the microphone. Taken out
+      // straight away, a phone's browser could keep the microphone open until it collects the frame.
+      frame.hidden = true;
+      const gone = () => { window.removeEventListener('message', onStopped); clearTimeout(late); frame.remove(); };
+      const onStopped = (e) => {
+        if (e.source === frame.contentWindow && e.origin === location.origin && e.data?.type === 'cadence-play-along-stopped') gone();
+      };
+      const late = setTimeout(gone, 1000); // a frame that does not answer (still loading) goes anyway
+      window.addEventListener('message', onStopped);
+      post({ type: 'cadence-play-along-stop' });
       sec.classList.remove('playing-along');
       onChange?.();
     },

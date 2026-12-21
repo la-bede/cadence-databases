@@ -1,9 +1,9 @@
 diff --git a/src/playAlongEmbed/host.css b/src/playAlongEmbed/host.css
 new file mode 100644
-index 0000000..986580a
+index 0000000..dd14ef9
 --- /dev/null
 +++ b/src/playAlongEmbed/host.css
-@@ -0,0 +1,32 @@
+@@ -0,0 +1,38 @@
 +/* ── play-along-embed: the view in the embedding page's look ────────────────────
 +   The app's stylesheet (styles.css) draws the view; the page's colours come in
 +   through the app's own variables (main.tsx, THEME_VARS). Here only what those
@@ -27,6 +27,12 @@ index 0000000..986580a
 +.abc-score-paper,
 +.score-fill {
 +  background: rgb(var(--color-bg-ch)) !important;
++}
++/* The score at the page's own size: its 700-wide engraving (main.tsx, keepSourceLines) scaled to the
++   box, never wider than the page shows its scores (832 px, cadence-databases' .score). */
++.abc-score-paper svg {
++  width: 100%;
++  max-width: 832px;
 +}
 +/* The cursor and the notes played in the page's own colours, those of its player (« Lire »), not the
 +   rose of the app's paper (styles.css: --abc-cursor, set inline on the paper by syncedScore.tsx). */
@@ -59,18 +65,19 @@ index 0000000..a2a9177
 +</html>
 diff --git a/src/playAlongEmbed/main.tsx b/src/playAlongEmbed/main.tsx
 new file mode 100644
-index 0000000..76ec87a
+index 0000000..a5649ef
 --- /dev/null
 +++ b/src/playAlongEmbed/main.tsx
-@@ -0,0 +1,142 @@
+@@ -0,0 +1,182 @@
 +// FIRST: the page is two folders down from the bundles, the worker and the WASM.
 +import '../thesessionEmbed/publicPath';
 +import '../styles.css';
 +import './host.css';
 +import { mountPlayAlong } from '../session/ui/PlayAlongView';
-+import { setLanguage, type Lang } from '../services/i18nService';
++import { setLanguage, t, type Lang } from '../services/i18nService';
 +import { closeTopOverlay } from '../components/overlayStack';
 +import { appState } from '../store';
++import { keepSourceLines } from '../services/abcLineBreaks';
 +import type { PlayAlongView } from '../components/viewerShared';
 +
 +// ── play-along-embed: the score viewer's Play-along, alone, for a page that
@@ -96,6 +103,8 @@ index 0000000..76ec87a
 +//                                                                   the page makes the frame fill the window
 +//   frame → page  { type: 'cadence-play-along-version', index }     « Show » on the version offered
 +//   page → frame  { type: 'cadence-play-along-leave-page' }         Escape in the page, while full page
++//   page → frame  { type: 'cadence-play-along-stop' }               turned off: the microphone let go (release)
++//   frame → page  { type: 'cadence-play-along-stopped' }            done: the page may take the frame out
 +
 +const params = new URLSearchParams(location.search);
 +const lang: Lang = params.get('lang') === 'fr' ? 'fr' : 'en';
@@ -106,6 +115,10 @@ index 0000000..76ec87a
 +// The score's paper and ink: the app's for that scheme (abcPaper), the page's
 +// background showing through it (host.css).
 +appState.value = { ...appState.value, abcPaper: dark ? 'dark' : 'white' };
++// The score cut into lines as the page cuts its own: the ABC's lines, engraved
++// 700 wide and scaled to the box (cadence-databases' renderScore), not
++// Cadence's own breaks, which halve a line on a phone.
++keepSourceLines(700);
 +
 +/** The page's colours onto the app's own variables: each as `--color-x` and,
 + *  for Tailwind's opacity modifiers, as its channels `--color-x-ch`. */
@@ -149,6 +162,35 @@ index 0000000..76ec87a
 +const host = document.getElementById('play-along')!;
 +let view: PlayAlongView | null = null;
 +
++// ── Letting go of the microphone ───────────────────────────────────────────
++// A frame taken out of the page is not enough: on a phone, the browser can keep
++// the microphone open (and its indicator on) until it collects the frame
++// (2026-12-21, the user, Android). So the page asks first, and waits for the
++// answer before taking the frame out: the view is unmounted (the follower
++// stops its tracks and closes its audio context), and every microphone stream
++// this page opened is stopped too, whatever state the view was in — one still
++// opening included.
++const streams = new Set<MediaStream>();
++let released = false;
++const media = navigator.mediaDevices;
++if (media?.getUserMedia) {
++  const open = media.getUserMedia.bind(media);
++  media.getUserMedia = async (constraints?: MediaStreamConstraints) => {
++    const stream = await open(constraints);
++    if (released) stream.getTracks().forEach(t => t.stop());
++    else streams.add(stream);
++    return stream;
++  };
++}
++function release(): void {
++  released = true;
++  try { view?.unmount(); } catch { /* the tracks are stopped below anyway */ }
++  view = null;
++  for (const s of streams) s.getTracks().forEach(t => t.stop());
++  streams.clear();
++}
++addEventListener('pagehide', release);
++
 +/** The view is on its full page when its host has left the body for the page's overlay (enterPage
 + *  moves the view's parent, #play-along, into an overlay of its own, and puts it back). */
 +let onPage = false;
@@ -181,7 +223,8 @@ index 0000000..76ec87a
 +  const msg = e.data as { type?: unknown; theme?: unknown; versions?: unknown; index?: unknown; page?: unknown } | null;
 +  if (msg?.type === 'cadence-theme') { applyTheme(msg.theme); return; }
 +  if (msg?.type === 'cadence-play-along-leave-page') { if (onPage) closeTopOverlay(); return; }
-+  if (msg?.type !== 'cadence-play-along' || view) return;
++  if (msg?.type === 'cadence-play-along-stop') { release(); post({ type: 'cadence-play-along-stopped' }); return; }
++  if (msg?.type !== 'cadence-play-along' || view || released) return;
 +  const versions = Array.isArray(msg.versions) ? msg.versions.filter((v): v is string => typeof v === 'string' && v.length < 100_000) : [];
 +  const index = typeof msg.index === 'number' && versions[msg.index] !== undefined ? msg.index : 0;
 +  if (!versions.length) return;
@@ -195,9 +238,12 @@ index 0000000..76ec87a
 +    transpose: 0,
 +  });
 +  // Straight onto the full page: its own button, pressed for the page once drawn.
++  // Found by its label: it has no class of its own (at the end of the state's
++  // line since Cadence's 2026-12-18; in the score's corner before).
 +  if (msg.page === true) {
++    const label = CSS.escape(t('fileViewer.abc.fullscreen'));
 +    const press = () => {
-+      const tool = host.querySelector<HTMLButtonElement>('.abc-score-tool-small');
++      const tool = host.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
 +      if (tool) tool.click(); else requestAnimationFrame(press);
 +    };
 +    requestAnimationFrame(press);
@@ -205,6 +251,33 @@ index 0000000..76ec87a
 +});
 +
 +post({ type: 'cadence-play-along-ready' });
+diff --git a/src/services/abcLineBreaks.ts b/src/services/abcLineBreaks.ts
+index b709ece..232d4e3 100644
+--- a/src/services/abcLineBreaks.ts
++++ b/src/services/abcLineBreaks.ts
+@@ -262,10 +262,22 @@ export function wholeLinesWidth(structure: SourceMeasures, measured: MeasuredSec
+  *  tune, so a source seen for the first time is drawn once WITH `wrap`, kept
+  *  for its measurements (`tune.explanation`), then drawn again with the line
+  *  breaks worked out from them. `cache` holds the last measurement. */
++/** A page that embeds Cadence's views beside its own scores (play-along-embed,
++ *  2026-12-21) may ask for its own layout: the lines of the ABC as written,
++ *  engraved at this fixed width and scaled to the box (the paper's
++ *  `max-width: 100%` and cropToInk's viewBox), as its own scores are drawn —
++ *  so that a tune is cut into lines the same way on both. Null: Cadence's
++ *  own breaks, below. */
++let sourceLinesWidth: number | null = null;
++export function keepSourceLines(width: number | null): void {
++  sourceLinesWidth = width;
++}
++
+ export function engraveScore(
+   abcjs: typeof import('abcjs'), target: string | HTMLElement, source: string, options: Record<string, unknown>,
+   cache: { measure: ScoreMeasure | null }, minScale = 1,
+ ): ReturnType<typeof abcjs.renderAbc> {
++  if (sourceLinesWidth !== null) return abcjs.renderAbc(target, source, { ...options, staffwidth: sourceLinesWidth });
+   // The transposition is in the key: accidentals change how wide a bar is.
+   const key = `${String(options.visualTranspose)}\n${source}`;
+   let measure = cache.measure?.key === key ? cache.measure : null;
 diff --git a/src/services/driveLink.test.ts b/src/services/driveLink.test.ts
 index 1c5ea55..fa25479 100644
 --- a/src/services/driveLink.test.ts
@@ -231,7 +304,7 @@ index af59b23..58bd3ee 100644
  
  // ── The identity layout, through the REAL driveService ───────────────────────
 diff --git a/src/services/driveSync.simulation.test.ts b/src/services/driveSync.simulation.test.ts
-index 09c7ddf..d468d6f 100644
+index ddac540..c134d28 100644
 --- a/src/services/driveSync.simulation.test.ts
 +++ b/src/services/driveSync.simulation.test.ts
 @@ -1,4 +1,7 @@
@@ -255,10 +328,10 @@ index 1f2cfc6..c65b229 100644
  // ── Token renewal, against the real driveService ─────────────────────────────
  // Two mechanisms, one purpose: stop asking the user to reconnect every hour.
 diff --git a/src/session/recognition/externalIndex.ts b/src/session/recognition/externalIndex.ts
-index 31159de..a465738 100644
+index c81ee89..dc4f078 100644
 --- a/src/session/recognition/externalIndex.ts
 +++ b/src/session/recognition/externalIndex.ts
-@@ -39,6 +39,12 @@ export interface ExternalIndexDescriptor {
+@@ -49,6 +49,12 @@ export interface ExternalIndexDescriptor {
    /** A file of the tunes' names apart from the index (indexFile.ts's
     *  aliasesFileData). Absent: the index's own `aliases`. */
    aliasesUrl?: string;
@@ -270,20 +343,20 @@ index 31159de..a465738 100644
 +  data?: unknown;
  }
  
- /** FolkFriend's build of TheSession's tunes. */
+ /** TheSession's tunes, built on the device from the copy of TheSession-data
 diff --git a/src/session/recognition/indexStore.ts b/src/session/recognition/indexStore.ts
-index ab2572e..5c08967 100644
+index 8bb4a36..0854d27 100644
 --- a/src/session/recognition/indexStore.ts
 +++ b/src/session/recognition/indexStore.ts
 @@ -1,5 +1,6 @@
  import { kvDelete, kvGet, kvSet } from '../db';
 -import { cardVersionHashOf, isCardId } from './cardIndex';
 +import { abcVersionHash, cardVersionHashOf, isCardId } from './cardIndex';
-+import { builderAbc } from './abcContour';
++import { ABC_READER_VERSION } from './abcContour';
  import { indexOfId, indexedId, localIdOf } from './indexedId';
  import { carriedSettingOf, externalIndexOf, indexStorageKey, type ExternalIndexDescriptor } from './externalIndex';
  import { aliasesFileData, indexFileData, withAliases, type IndexFileSetting } from './indexFile';
-@@ -165,8 +166,11 @@ async function readIndex(d: ExternalIndexDescriptor, guard: ReturnType<typeof st
+@@ -201,8 +202,11 @@ async function readIndex(d: ExternalIndexDescriptor, guard: ReturnType<typeof st
    if (contours && Object.values(indexData.settings).some(s => !s.contour && s.abc)) {
      makeContours(d, indexData.settings, await contours(), onProgress);
    }
@@ -296,13 +369,15 @@ index ab2572e..5c08967 100644
    const abcStrings: Record<string, string> = {};
    for (const settingId in indexData.settings) {
      abcStrings[settingId] = indexData.settings[settingId]!.abc;
-@@ -175,6 +179,38 @@ async function readIndex(d: ExternalIndexDescriptor, guard: ReturnType<typeof st
+@@ -211,6 +215,40 @@ async function readIndex(d: ExternalIndexDescriptor, guard: ReturnType<typeof st
    return { indexData, abcStrings };
  }
  
 +/** Where the contours of an index handed over (descriptor `data`) are kept,
-+ *  by the hash of what abc2midi is given — so that a recognition only converts
-+ *  the settings added or edited since the last one, as the cards' do. */
++ *  by the hash of what the reader is given (settingContour: the setting's ABC,
++ *  meter, mode and unit) and of the reader's version — so that a recognition
++ *  only converts the settings added or edited since the last one, as the
++ *  cards' do, and all of them again when the reader changes. */
 +const inlineContoursKey = (d: ExternalIndexDescriptor) => `inlineContours:${d.id}`;
 +
 +/** An index handed over by the page (descriptor `data`): read as a downloaded
@@ -317,7 +392,7 @@ index ab2572e..5c08967 100644
 +  const keyOf = new Map<IndexSetting, string>();
 +  for (const [id, s] of Object.entries(indexData.settings)) {
 +    if (s.contour || !s.abc) continue;
-+    const key = abcVersionHash(builderAbc(s));
++    const key = abcVersionHash(JSON.stringify([ABC_READER_VERSION, s.meter, s.mode, s.unit ?? '', s.abc]));
 +    keyOf.set(s, key);
 +    if (key in cached) { s.contour = cached[key]!; kept[key] = s.contour; } else todo[id] = s;
 +  }
@@ -333,9 +408,9 @@ index ab2572e..5c08967 100644
 +}
 +
  /** The contours a file left out (indexFile.ts), made from the ABC once, when
-  *  the index is downloaded, and kept with it. One left empty when abc2midi
-  *  makes nothing of its ABC: the engine then never matches it. */
-@@ -202,6 +238,7 @@ const today = () => Math.floor(Date.now() / 86_400_000);
+  *  the index is downloaded, and kept with it. One left empty when nothing can
+  *  be played of its ABC: the engine then never matches it. */
+@@ -238,6 +276,7 @@ const today = () => Math.floor(Date.now() / 86_400_000);
   * the contours a file leaves out (the worker's).
   */
  export async function loadExternalIndex(d: ExternalIndexDescriptor, onProgress?: (p: IndexProgress) => void, contours?: ContourMaker): Promise<TuneIndexData> {
@@ -828,7 +903,7 @@ index 0000000..3a7f0fc
 +  };
 +}
 diff --git a/webpack.config.js b/webpack.config.js
-index bb33531..6c46cde 100644
+index d136c19..ca2dc48 100644
 --- a/webpack.config.js
 +++ b/webpack.config.js
 @@ -15,6 +15,10 @@ const TEMPLATE = './src/index.html';
@@ -850,7 +925,7 @@ index bb33531..6c46cde 100644
      : STANDALONE.find(s => s.entry === chunkName)?.file;
    const base = own ?? 'bundle';
    return isDev ? `${base}.js` : `${base}.[contenthash].js`;
-@@ -270,6 +275,7 @@ module.exports = (env, argv) => {
+@@ -289,6 +294,7 @@ module.exports = (env, argv) => {
      entry: {
        main: './src/main.ts',
        [EMBED_ENTRY]: './src/thesessionEmbed/main.tsx',
@@ -858,7 +933,7 @@ index bb33531..6c46cde 100644
        ...Object.fromEntries(STANDALONE.map(s => [s.entry, s.src])),
      },
      output: {
-@@ -347,6 +353,12 @@ module.exports = (env, argv) => {
+@@ -366,6 +372,12 @@ module.exports = (env, argv) => {
          chunks: [EMBED_ENTRY],
          publicPath: '../../',
        }),

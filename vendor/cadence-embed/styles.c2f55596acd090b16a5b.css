@@ -2116,9 +2116,6 @@ video {
 .right-3{
   right: 0.75rem;
 }
-.right-full{
-  right: 100%;
-}
 .top-0{
   top: 0px;
 }
@@ -2252,6 +2249,10 @@ video {
   margin-left: 0.25rem;
   margin-right: 0.25rem;
 }
+.mx-2{
+  margin-left: 0.5rem;
+  margin-right: 0.5rem;
+}
 .mx-4{
   margin-left: 1rem;
   margin-right: 1rem;
@@ -2338,9 +2339,6 @@ video {
 }
 .ml-2{
   margin-left: 0.5rem;
-}
-.ml-7{
-  margin-left: 1.75rem;
 }
 .ml-\[22px\]{
   margin-left: 22px;
@@ -2489,9 +2487,6 @@ video {
 .h-7{
   height: 1.75rem;
 }
-.h-72{
-  height: 18rem;
-}
 .h-8{
   height: 2rem;
 }
@@ -2588,11 +2583,17 @@ video {
 .min-h-\[2\.25rem\]{
   min-height: 2.25rem;
 }
+.min-h-\[24px\]{
+  min-height: 24px;
+}
 .min-h-\[3\.25rem\]{
   min-height: 3.25rem;
 }
 .min-h-\[5rem\]{
   min-height: 5rem;
+}
+.min-h-\[7rem\]{
+  min-height: 7rem;
 }
 .w-0{
   width: 0px;
@@ -2736,6 +2737,9 @@ video {
 }
 .max-w-\[140px\]{
   max-width: 140px;
+}
+.max-w-\[14rem\]{
+  max-width: 14rem;
 }
 .max-w-\[18rem\]{
   max-width: 18rem;
@@ -3179,6 +3183,10 @@ video {
   border-top-right-radius: 0.25rem;
   border-bottom-right-radius: 0.25rem;
 }
+.rounded-r-lg{
+  border-top-right-radius: 0.5rem;
+  border-bottom-right-radius: 0.5rem;
+}
 .border{
   border-width: 1px;
 }
@@ -3403,6 +3411,9 @@ video {
 .bg-surface{
   --tw-bg-opacity: 1;
   background-color: rgb(var(--color-surface-ch) / var(--tw-bg-opacity, 1));
+}
+.bg-surface\/50{
+  background-color: rgb(var(--color-surface-ch) / 0.5);
 }
 .bg-surface\/85{
   background-color: rgb(var(--color-surface-ch) / 0.85);
@@ -3650,6 +3661,9 @@ video {
 .pr-1{
   padding-right: 0.25rem;
 }
+.pr-10{
+  padding-right: 2.5rem;
+}
 .pr-2{
   padding-right: 0.5rem;
 }
@@ -3676,6 +3690,9 @@ video {
 }
 .pt-2{
   padding-top: 0.5rem;
+}
+.pt-2\.5{
+  padding-top: 0.625rem;
 }
 .pt-3{
   padding-top: 0.75rem;
@@ -4463,6 +4480,13 @@ video {
   --tw-text-opacity: 1;
   color: rgb(var(--color-primary-ch) / var(--tw-text-opacity, 1));
 }
+/* A note shown on a page — pinned on a card, deck or folder, an analysis's or a
+   detection's — sits in a block of its own (a ground, an accent line): its
+   first and last elements' margins would only pad the block, the last
+   paragraph's mb-3 most of all (2026-12-15, the user: the ground made the
+   band taller than its text). */
+.note-shown .markdown > :first-child { margin-top: 0; }
+.note-shown .markdown > :last-child { margin-bottom: 0; }
 
 /* ── ||Spoiler|| — click-to-reveal hidden text (notes & markdown files) ── */
 .spoiler{
@@ -4770,6 +4794,17 @@ video {
    Centred: on a wide box the staff is capped at a readable spacing
    (abcLineBreaks.ts, `cappedStaffWidth`) and comes out narrower than it. */
 .abc-score-paper svg { max-width: 100%; height: auto; display: block; margin-inline: auto; }
+/* A viewer's body (ModalOptions.viewer): its sides narrow with the screen,
+   from the dialogs' 20 px down to 8 px on a phone, continuously — no step as a
+   window is resized (the user, 2026-12-18). Measured on a 390 px phone before:
+   a score used 71 % of the width, 20 px of it lost to this padding on each
+   side. Outside the dialog, its `mx-2` (8 px) once the screen is narrower
+   than the viewer: enough of the backdrop and the rounded corners to show it
+   is a dialog (4 px read as a full screen; leaving it by a tap on the sides
+   need not be easy, the bands above and below are there for that). `dvw`
+   divided by the zoom, as in zoomService's modalMaxW; `!important` against
+   the body's `px-5`. */
+.modal-viewer > .modal-body { padding-inline: clamp(8px, calc(2dvw / var(--zoom-factor, 1)), 20px) !important; }
 .abc-score-paper .abcjs-tempo { display: none; }
 /* Score following (ScoreFollowView.tsx): a note pressed takes the recording
    to where it is played. */
@@ -4985,14 +5020,14 @@ body > svg[style*="height: 1px"][style*="position: absolute"] {
   background-color: transparent;
 }
 
-/* The full-page toggle in the score's top right corner — in the dialog and in
-   the full-page reader alike (2026-10-10). Small and bare at the user's
-   request: no plate of its own, just the glyph on the paper, in the paper's
-   ink, with a hit area still worth a finger. `color-mix` keeps one rule for
-   three papers instead of three rules that can drift apart. */
-/* Floating over the score since 2026-11-20 (no room kept for it above the
-   first staff): a ground of the paper's own colour, nearly opaque, so that it
-   reads over the notes it may cover. */
+/* The PDF reader's full-page toggle, in its corner (pdfViewer.ts) — the
+   score's own was one too, over the paper, until 2026-12-18, when it went to
+   the end of the bar under the score (abcViewer.ts): it sat on the notes.
+   Small and bare at the user's request: no plate of its own, just the glyph,
+   in the ink, with a hit area still worth a finger. `color-mix` keeps one
+   rule for every ground instead of several that can drift apart. A ground of
+   the paper's own colour, nearly opaque, so that it reads over whatever it
+   covers. */
 .abc-score-tool-small {
   min-width: 2rem;
   min-height: 2rem;
@@ -5803,6 +5838,12 @@ body {
 .abc-score-paper,
 .score-fill {
   background: rgb(var(--color-bg-ch)) !important;
+}
+/* The score at the page's own size: its 700-wide engraving (main.tsx, keepSourceLines) scaled to the
+   box, never wider than the page shows its scores (832 px, cadence-databases' .score). */
+.abc-score-paper svg {
+  width: 100%;
+  max-width: 832px;
 }
 /* The cursor and the notes played in the page's own colours, those of its player (« Lire »), not the
    rose of the app's paper (styles.css: --abc-cursor, set inline on the paper by syncedScore.tsx). */
