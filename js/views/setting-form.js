@@ -2,7 +2,7 @@
 // Add a tune / add a setting / edit a setting — ABC editor with live sheet music and playback.
 import * as model from '../model.js';
 import { t, tErr } from '../i18n.js';
-import { html, $, debounce, toast, normalize } from '../util.js';
+import { html, $, toast, normalize } from '../util.js';
 import { parseAbc, buildAbc, setHeader, getHeader, validateSetting } from '../abc.js';
 import { createEditor } from '../editor.js';
 import { noteRange } from '../timing.js';
@@ -151,9 +151,11 @@ export default function settingForm(main, params, { setTitle, navigate }) {
   // sounds take longer to prepare, is made again once the typing pauses.
   let player = null;
   let visual = null;
+  let drawn = null; // the ABC of the score shown: drawn again, it would leave the player a score no longer on the page
   function drawScore() {
     const scoreEl = $('#pv-score');
-    if (!scoreEl) return;
+    if (!scoreEl || editor.value === drawn) return;
+    drawn = editor.value;
     visual = renderScore(scoreEl, editor.value, {
       clickListener: (el) => { if (el && el.startChar >= 0) editor.select(el.startChar, el.endChar); },
     });
@@ -175,7 +177,9 @@ export default function settingForm(main, params, { setTitle, navigate }) {
   function attachPlayer() {
     const scoreEl = $('#pv-score');
     if (!scoreEl) return;
-    if (player) { player.destroy(); player = null; }
+    const old = player;
+    player = null;
+    try { old?.destroy(); } catch (e) { console.warn('player', e); } // a dead player must not stay behind « Lire »
     if (visual && visual.lines && visual.lines.length) {
       player = createPlayer($('#pv-controls'), scoreEl, visual, {
         onEvent: (ev) => {
@@ -187,10 +191,23 @@ export default function settingForm(main, params, { setTitle, navigate }) {
       $('#pv-controls').innerHTML = '';
     }
   }
-  const schedulePlayer = debounce(attachPlayer, 450);
+  let playerTimer = 0;
+  const schedulePlayer = () => { clearTimeout(playerTimer); playerTimer = setTimeout(() => { playerTimer = 0; attachPlayer(); }, 450); };
   const schedulePreview = () => { scheduleScore(); schedulePlayer(); };
   drawScore();
   attachPlayer();
+  // « Lire » pressed before the typing pause: the player made then would stop the music at once.
+  // It is made now, for the ABC as it stands, and plays within the same click (the browser allows the sound).
+  $('#pv-controls').addEventListener('click', (e) => {
+    if (!playerTimer || !e.target.closest('.play')) return;
+    e.stopImmediatePropagation();
+    clearTimeout(playerTimer);
+    playerTimer = 0;
+    drawScore();
+    pending = false;
+    attachPlayer();
+    $('#pv-controls .play')?.click();
+  }, true);
 
   if (slot) {
     titleEl.value = slot.title.replace(/\s*\(\d+\/\d+\)$/, '');
@@ -240,6 +257,7 @@ export default function settingForm(main, params, { setTitle, navigate }) {
   });
 
   return () => {
+    clearTimeout(playerTimer);
     if (player) player.destroy();
     editor.destroy();
   };

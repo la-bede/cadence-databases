@@ -273,9 +273,10 @@ export function createPlayer(controlsEl, scoreEl, visualObj, { onEvent, segment,
   let line = null;
 
   /** Length of the music, in ms (the tempo changes it). */
-  const total = () => visualObj.noteTimings[visualObj.noteTimings.length - 1].milliseconds;
+  const total = () => visualObj.noteTimings?.at(-1)?.milliseconds || 0;
   let seeking = false; // the user holds the position slider
   function showPosition(ms) {
+    if (!total()) return; // the sounds are still being prepared: no timings yet
     const sec = Math.floor(Math.min(ms, total()) / 1000);
     position.value = Math.round((ms / total()) * 1000);
     time.textContent = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
